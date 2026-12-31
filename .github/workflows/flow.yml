@@ -27,6 +27,8 @@ jobs:
       - name: 画面の写真を shots ブランチに置く
         if: always()
         run: |
-          cd "$RUNNER_TEMP/shots" && git init -q -b shots && git add -A
+          mkdir "$RUNNER_TEMP/out"; cd "$RUNNER_TEMP/shots"; ls -la | head -60
+          cp manifest.json *.png *.txt *.ips "$RUNNER_TEMP/out/" 2>/dev/null; tail -c 400000 t.log > "$RUNNER_TEMP/out/t.log"
+          cd "$RUNNER_TEMP/out" && git init -q -b shots && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "通しテストの写真"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
