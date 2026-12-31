@@ -4,6 +4,8 @@ on:
   push:
     branches: [flow]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   flow:
     runs-on: macos-26
@@ -22,6 +24,9 @@ jobs:
           grep -E "error: |crashed|Test Case.*(passed|failed)" "$RUNNER_TEMP/t.log" | sort -u | head -9 | cut -c1-300 | sed 's/^/::notice::/'
           cp "$RUNNER_TEMP/t.log" "$RUNNER_TEMP/shots/"; find ~/Library/Logs/DiagnosticReports -name "Metsubou*" -exec cp {} "$RUNNER_TEMP/shots/" \;
           exit $r
-      - uses: actions/upload-artifact@v4
+      - name: 画面の写真を shots ブランチに置く
         if: always()
-        with: { name: flow, path: "${{ runner.temp }}/shots", if-no-files-found: ignore }
+        run: |
+          cd "$RUNNER_TEMP/shots" && git init -q -b shots && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "通しテストの写真"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
