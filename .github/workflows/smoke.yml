@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths: ["App/**", "Shared/**", "Core/Sources/**", "Web/dist/**", "project.yml", ".github/workflows/smoke.yml"]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   smoke:
     runs-on: macos-26
@@ -41,6 +43,9 @@ jobs:
             echo "${n}回目: 25秒たっても動いている"
             xcrun simctl terminate "$id" com.koshin.metsubou
           done
-      - uses: actions/upload-artifact@v4
+      - name: 写真を shots ブランチに置く
         if: always()
-        with: { name: shots, path: "${{ runner.temp }}/shots", if-no-files-found: ignore }
+        run: |
+          cd "$RUNNER_TEMP/shots" && git init -q -b shots && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "起動の写真"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
