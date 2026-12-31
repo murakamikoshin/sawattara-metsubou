@@ -31,7 +31,6 @@ targets:
       - Shared
       # 島と画面。フォルダのまま入れる
       - path: Web/dist
-        name: Web
         type: folder
         buildPhase: resources
     dependencies:
@@ -259,7 +258,24 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.koshin.metsubou.live
         PRODUCT_NAME: MetsubouLive
         SKIP_INSTALL: YES
+  MetsubouUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [App/UITests]
+    dependencies:
+      - target: Metsubou
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.koshin.metsubou.uitests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
+  Flow:
+    build:
+      targets:
+        Metsubou: [test]
+        MetsubouUITests: [test]
+    test:
+      targets: [MetsubouUITests]
   Metsubou:
     build:
       targets:

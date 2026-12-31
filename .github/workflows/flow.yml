@@ -1,0 +1,27 @@
+# 本物のアプリをシミュレーターで動かし、始める・滅亡・完走・閉じる までを通す。flow ブランチへの push か手動。
+name: Flow
+on:
+  push:
+    branches: [flow]
+  workflow_dispatch:
+jobs:
+  flow:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          brew install xcodegen >/dev/null; xcodegen generate
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+          set +e
+          xcodebuild test -project Metsubou.xcodeproj -scheme Flow -destination "id=$id" -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/r.xcresult" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/t.log" 2>&1; r=$?
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/r.xcresult" --output-path "$RUNNER_TEMP/shots"
+          grep -E "error: |crashed|Test Case.*(passed|failed)" "$RUNNER_TEMP/t.log" | sort -u | head -9 | cut -c1-300 | sed 's/^/::notice::/'
+          cp "$RUNNER_TEMP/t.log" "$RUNNER_TEMP/shots/"; find ~/Library/Logs/DiagnosticReports -name "Metsubou*" -exec cp {} "$RUNNER_TEMP/shots/" \;
+          exit $r
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: flow, path: "${{ runner.temp }}/shots", if-no-files-found: ignore }
