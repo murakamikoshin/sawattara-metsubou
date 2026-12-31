@@ -35,7 +35,8 @@ struct WebScreen: UIViewRepresentable {
         let model: AppModel
         weak var web: WKWebView?
         private static let home = URL(string: "metsubou-app://local/index.html")!
-        private let root = Bundle.main.url(forResource: "Web", withExtension: nil)!
+        /// フォルダは元の名前(Web/dist の dist)でアプリに入る。project.yml の name は Xcode での見え方だけ
+        private let root = Bundle.main.url(forResource: "dist", withExtension: nil)!
 
         init(_ m: AppModel) { model = m }
 

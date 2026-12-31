@@ -24,9 +24,12 @@ final class Ranking {
         guard !asked else { return }
         asked = true
         GKLocalPlayer.local.authenticateHandler = { [weak self] vc, _ in
-            MainActor.assumeIsolated {
-                self?.pending = vc
-                if GKLocalPlayer.local.isAuthenticated { self?.onSignIn?() }
+            // どのスレッドから呼ばれても落ちないように、メインに移してから触る
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.pending = vc
+                    if GKLocalPlayer.local.isAuthenticated { self?.onSignIn?() }
+                }
             }
         }
         GKAccessPoint.shared.isActive = false

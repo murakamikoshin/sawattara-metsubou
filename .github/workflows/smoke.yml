@@ -1,0 +1,46 @@
+# アプリをシミュレーターで本当に起動して、落ちないかと画面が出るかを見る。
+# ビルドが通っても、起動した瞬間に落ちることがあるため(2026-12-31 のビルド2)。
+name: Smoke
+on:
+  push:
+    branches: [main]
+    paths: ["App/**", "Shared/**", "Core/Sources/**", "Web/dist/**", "project.yml", ".github/workflows/smoke.yml"]
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for simulator
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          brew install xcodegen >/dev/null
+          xcodegen generate
+          xcodebuild build -project Metsubou.xcodeproj -scheme Metsubou -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 > "$RUNNER_TEMP/b.log" 2>&1 || { grep -E "error: " "$RUNNER_TEMP/b.log" | sort -u | head -9 | sed 's/^/::error::/'; exit 1; }
+      - name: Launch and stay alive
+        run: |
+          app="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/Metsubou.app"
+          ls "$app" | head -40
+          test -f "$app/dist/index.html" || { echo "::error::画面のデータが入っていない"; exit 1; }
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+          xcrun simctl install "$id" "$app"
+          mkdir -p "$RUNNER_TEMP/shots"
+          for n in 1 2; do
+            pid=$(xcrun simctl launch "$id" com.koshin.metsubou | awk '{print $NF}')
+            sleep 25
+            xcrun simctl io "$id" screenshot "$RUNNER_TEMP/shots/launch$n.png"
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "::error::${n}回目の起動で落ちた"
+              find ~/Library/Logs/DiagnosticReports -name "Metsubou*" -exec head -c 9000 {} \;
+              exit 1
+            fi
+            echo "${n}回目: 25秒たっても動いている"
+            xcrun simctl terminate "$id" com.koshin.metsubou
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: "${{ runner.temp }}/shots", if-no-files-found: ignore }
