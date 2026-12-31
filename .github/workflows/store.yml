@@ -1,4 +1,5 @@
 # App Store Connect の登録。store ブランチに push すると、store/only.txt に書いた段だけを動かす。
+# store/submit.json があるときは、代わりに審査の提出(または状態の表示)をする。
 name: Store
 on:
   push:
@@ -19,4 +20,4 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           mkdir -p ~/private_keys && echo "$KEY" | base64 --decode > ~/private_keys/k.p8
-          ASC_KEY_PATH=~/private_keys/k.p8 node tools/asc/setup.mjs
+          ASC_KEY_PATH=~/private_keys/k.p8 if [ -f store/submit.json ]; then node tools/asc/submit.mjs; else node tools/asc/setup.mjs; fi

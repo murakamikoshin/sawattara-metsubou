@@ -1,0 +1,62 @@
+// 審査への提出。store/submit.json に書いたとおりに動く。
+//   {"build": 3, "submit": false}  ビルドを版に付けて、足りないものがないかを見るだけ
+//   {"build": 3, "submit": true}   課金と番付も一緒に審査へ出す
+//   {}                             いまの状態を出すだけ
+import { readFileSync } from "node:fs";
+import { api, get, post, patch, one, theApp } from "./api.mjs";
+const req = JSON.parse(readFileSync("store/submit.json", "utf8")), sleep = ms => new Promise(r => setTimeout(r, ms));
+const { app, version, versions } = await theApp();
+const iaps = async () => (await get(`/v1/apps/${app.id}/inAppPurchasesV2?limit=50`)).data;
+const builds = async () => (await get(`/v1/builds?filter[app]=${app.id}&limit=10&sort=-uploadedDate`)).data;
+
+async function report() {
+  for (const v of (await theApp()).versions) {
+    const b = (await get(`/v1/appStoreVersions/${v.id}/build`).catch(() => null))?.data;
+    console.log(`版 ${v.attributes.versionString} 状態=${v.attributes.appStoreState} 配信=${v.attributes.releaseType} ビルド=${b?.attributes.version ?? "なし"}`);
+  }
+  for (const b of await builds()) console.log(`ビルド ${b.attributes.version} ${b.attributes.processingState} 暗号の申告=${b.attributes.usesNonExemptEncryption}`);
+  const n = {}; for (const p of await iaps()) (n[p.attributes.state] ||= []).push(p.attributes.productId.replace("com.koshin.metsubou.", ""));
+  for (const [s, l] of Object.entries(n)) console.log(`課金 ${s} ${l.length}個: ${l.join(" ")}`);
+  for (const s of (await get(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&limit=5`)).data) {
+    const items = (await get(`/v1/reviewSubmissions/${s.id}/items?limit=50`)).data;
+    console.log(`提出 ${s.attributes.state} ${s.attributes.submittedDate ?? ""} 中身${items.length}件: ${items.map(i => i.attributes.state).join(" ")}`);
+  }
+}
+
+if (!req.build) { await report(); process.exit(0); }
+if (!version) { console.log(`直せる版がない: ${versions.map(v => v.attributes.appStoreState)}`); await report(); process.exit(1); }
+let build;
+for (let i = 0; i < 25; i++) {
+  build = (await builds()).find(b => b.attributes.version === String(req.build));
+  const s = build?.attributes.processingState; if (s === "VALID") break;
+  if (s === "FAILED" || s === "INVALID") throw new Error(`ビルド${req.build}は${s}`);
+  console.log("ビルドの処理待ち", s ?? "まだ届いていない"); await sleep(60e3);
+}
+if (build?.attributes.processingState !== "VALID") throw new Error("ビルドの処理が終わらない");
+await api("PATCH", `/v1/appStoreVersions/${version.id}/relationships/build`, { data: { type: "builds", id: build.id } });
+console.log("ビルドを付けた", req.build);
+await report();
+if (!req.submit) process.exit(0);
+
+// 最初の版の課金は、版と同じ提出に入れる。入れたものを外すと課金が宙に浮くことがあるので、全部そろってから入れる
+const products = await iaps(), drafts = [];
+for (const p of products) {
+  const v = (await get(`/v2/inAppPurchases/${p.id}/versions?limit=10`)).data.find(x => ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"].includes(x.attributes.state));
+  if (p.attributes.state !== "READY_TO_SUBMIT" || !v) throw new Error(`${p.attributes.productId} が出せる状態でない: ${p.attributes.state} / ${v?.attributes.state}`);
+  drafts.push({ name: p.attributes.productId, id: v.id, state: v.attributes.state });
+}
+if (drafts.length !== 17) throw new Error(`課金が17個でなく${drafts.length}個`);
+const sub = (await get(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5`)).data[0]
+  || (await post("/v1/reviewSubmissions", "reviewSubmissions", { platform: "IOS" }, { app: one("apps", app.id) })).data;
+const have = JSON.stringify((await get(`/v1/reviewSubmissions/${sub.id}/items?limit=50&include=appStoreVersion,inAppPurchaseVersion`)).data);
+let bad = 0;
+const add = async (label, key, type, id) => {
+  if (have.includes(id)) return console.log("  もう入っている", label);
+  try { await post("/v1/reviewSubmissionItems", "reviewSubmissionItems", undefined, { reviewSubmission: one("reviewSubmissions", sub.id), [key]: one(type, id) }); console.log("  入れた", label); }
+  catch (e) { bad++; console.log(`::error::${label}: ${e.message}`); }
+};
+await add("版", "appStoreVersion", "appStoreVersions", version.id);
+if (!bad) for (const d of drafts) await add(d.name, "inAppPurchaseVersion", "inAppPurchaseVersions", d.id);
+if (bad) { console.log("提出はしていない"); await report(); process.exit(1); }
+await patch(`/v1/reviewSubmissions/${sub.id}`, "reviewSubmissions", sub.id, { submitted: true });
+console.log("審査に出した"); await sleep(5000); await report();
