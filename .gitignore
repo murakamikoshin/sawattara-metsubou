@@ -1,0 +1,11 @@
+.DS_Store
+*.xcodeproj
+App/Info.plist
+.build/
+build/
+node_modules/
+GoogleService-Info.plist
+*.p8
+*.p12
+*.mobileprovision
+__pycache__/
