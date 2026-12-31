@@ -17,9 +17,9 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
-    # 共同の島。値は GitHub の Secrets から、ビルドのときに渡す
+    # 共同の島。キーは GitHub の Secrets から、ビルドのときに渡す
     FIREBASE_API_KEY: ""
-    FIREBASE_PROJECT_ID: ""
+    FIREBASE_PROJECT_ID: metsubou
 targets:
   Metsubou:
     type: application
