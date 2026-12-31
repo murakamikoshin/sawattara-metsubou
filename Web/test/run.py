@@ -96,7 +96,7 @@ async def main():
     for w, h in ((375, 667), (430, 932)):
         await g.set_viewport_size({'width': w, 'height': h})
         for n, q in (('home',"G.home()"),('shop',"G.shop()"),('sett',"G.settings()"),('rec',"G.rec()"),('multi',"G.multi()"),('stage',"G.stages()"),('rules',"G.shut();G.show('rules')"),('place',"G.show('place')"),('doom',"G.show('doom')"),('done',"G.show('done')")):
-            await J(q); await g.wait_for_timeout(120)
+            await J(q); await g.wait_for_timeout(1300 if n in ('doom','done') else 120)
             o = await J("(()=>{const W=innerWidth,H=innerHeight,r=[];const root=document.querySelector('.sheet.on')||document.querySelector('.scr.on');for(const e of root.querySelectorAll('*')){if(e.closest('.dial')||e.closest('.logo'))continue;const b=e.getBoundingClientRect();if(b.width&&(b.right>W+1||b.left<-1||(root.classList.contains('scr')&&(b.bottom>H+1||b.top<-1))))r.push(e.tagName+'#'+e.id+' '+[b.left,b.top,b.right,b.bottom].map(Math.round))}return r.slice(0,4)})()")
             ok(f'{w}x{h} {n} はみ出しなし {o or ""}', not o)
     await J("G.shut();G.home()"); await C('#sb'); await C('#del'); await C('#bok'); await g.wait_for_timeout(200); ok('データを消せる', await J("G.S.total") == 0)

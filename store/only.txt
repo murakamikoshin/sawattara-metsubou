@@ -1,1 +1,1 @@
-version info age price text iap gamecenter review
+age gamecenter
