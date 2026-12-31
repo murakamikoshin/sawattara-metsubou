@@ -383,15 +383,18 @@ final class AppModel {
 
     private func rank(_ b: Int) async -> [String: Any] {
         switch await ranking.load(b == 0 ? .alive : .lost, myName: s.name, gold: owns(.goldName)) {
-        case .signedOut: return ["state": "signedOut"].asRank
-        case .failed: return ["state": "failed"].asRank
+        case .signedOut: return Self.page("signedOut")
+        case .failed: return Self.page("failed")
         case .ok(let rows, let me):
             func j(_ r: Ranking.Row) -> [String: Any] { ["rank": r.rank, "name": r.name, "gold": r.gold, "minutes": r.minutes, "me": r.me] }
             var o: [String: Any] = ["rows": rows.map(j)]
             if let me { o["me"] = j(me) }
-            return ["state": "ok"].asRank.merging(o) { $1 }
+            return Self.page("ok").merging(o) { $1 }
         }
     }
+
+    /// 「state」はアプリの状態に使うので、番付の様子は「status」で渡す
+    private static func page(_ s: String) -> [String: Any] { ["status": s, "rows": [Any](), "me": NSNull()] }
 
     private func shared(_ f: () async throws -> SharedIsland) async -> [String: Any] {
         do { take(try await f()); return [:] } catch {
@@ -543,10 +546,6 @@ final class AppModel {
         guard let top = UIApplication.shared.topViewController else { return }
         top.present(UIActivityViewController(activityItems: items, applicationActivities: nil), animated: true)
     }
-}
-
-private extension Dictionary where Key == String, Value == String {
-    var asRank: [String: Any] { ["state": self["state"] ?? "failed", "rows": [Any](), "me": NSNull()] }
 }
 
 /// 記録の画面に出す日付と月のまとめ
