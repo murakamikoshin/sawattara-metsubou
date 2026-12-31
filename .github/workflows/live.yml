@@ -1,0 +1,15 @@
+# 本番の共同の島と通信できるかの確認。live ブランチに push すると動く。
+name: Live
+on:
+  push:
+    branches: [live]
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: 共同の島
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+        run: node firebase/live.mjs
