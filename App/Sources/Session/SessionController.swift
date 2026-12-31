@@ -11,6 +11,10 @@ final class SessionController {
         var verdict: Verdict
         var session: FocusSession
         var elapsed: Double
+        /// 触った場所(画面の座標)。触って終わったとき以外は nil
+        var point: CGPoint?
+        /// 画面を見ている間に終わったか。裏や終了中に決まっていたら false
+        var live: Bool
     }
 
     static let countdownSeconds = 10.0
@@ -22,6 +26,11 @@ final class SessionController {
     private(set) var remaining = 0.0
     private(set) var countdown = 0.0
 
+    /// 結果が出たときに1回だけ呼ぶ
+    @ObservationIgnored var onResult: ((Result) -> Void)?
+    /// 前に戻ったが集中は続いているとき(通話のあとなど)
+    @ObservationIgnored var onResume: (() -> Void)?
+    @ObservationIgnored private var point: CGPoint?
     @ObservationIgnored private let store = SessionStore()
     @ObservationIgnored private let judge = SessionJudge()
     @ObservationIgnored private let monitor = LockMonitor()
@@ -47,7 +56,7 @@ final class SessionController {
 
     // MARK: 操作
 
-    func start(minutes: Int) async {
+    func start(minutes: Int, target: Target = .solo(.south), charmed: Bool = false) async {
         guard session == nil else { return }
         // 終わりの通知の許可は、計り始める前に聞く(途中で出ると触ることになる)
         let center = UNUserNotificationCenter.current()
@@ -56,7 +65,7 @@ final class SessionController {
 
         result = nil
         let s = FocusSession(minutes: minutes, now: DeviceClock.now, countdown: Self.countdownSeconds,
-                             date: Date(), hasPasscode: DeviceClock.hasPasscode)
+                             date: Date(), hasPasscode: DeviceClock.hasPasscode, target: target, charmed: charmed)
         session = s
         store.save(s)
         // パスコードがない端末はロックを見分けられないので、画面をつけたままにする
@@ -73,7 +82,11 @@ final class SessionController {
         cleanUp()
     }
 
-    func touched() { decide(.touch) }
+    func touched(at p: CGPoint? = nil) {
+        point = p
+        decide(.touch)
+        point = nil
+    }
 
     func dismissResult() { result = nil }
 
@@ -124,6 +137,7 @@ final class SessionController {
                 session?.away = nil
                 if let s = session { store.save(s) }
                 runTicker()
+                onResume?()
             }
         } else {
             log.add("active に戻った(裏には回っていない)")
@@ -145,8 +159,10 @@ final class SessionController {
         let v = judge.judge(s, e, now: now)
         guard v != .running else { return }
         log.add("結果 \(label(v)) きっかけ=\(e) 経過\(fmt(s.elapsed(at: now.mono)))/\(fmt(s.duration)) 証拠=\(s.away?.evidence.rawValue ?? "なし") 通話=\(s.away?.callSeen == true)")
-        result = Result(verdict: v, session: s, elapsed: min(max(0, s.elapsed(at: now.mono)), s.duration))
+        result = Result(verdict: v, session: s, elapsed: min(max(0, s.elapsed(at: now.mono)), s.duration),
+                        point: point, live: e == .tick || e == .touch)
         cleanUp()
+        if let r = result { onResult?(r) }
     }
 
     private func runTicker() {

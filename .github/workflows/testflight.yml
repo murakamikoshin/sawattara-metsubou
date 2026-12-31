@@ -27,6 +27,8 @@ jobs:
           echo "$KEY" | base64 --decode > ~/private_keys/AuthKey_${KEY_ID}.p8
       - name: Archive
         env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
         run: |
@@ -34,7 +36,8 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
             -allowProvisioningUpdates -authenticationKeyPath ~/private_keys/AuthKey_${KEY_ID}.p8 \
             -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }}
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            FIREBASE_API_KEY="$FIREBASE_API_KEY" FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID"
       - name: Export and upload to TestFlight
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}

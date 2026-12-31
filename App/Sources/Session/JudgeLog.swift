@@ -28,6 +28,14 @@ final class JudgeLog {
         }
     }
 
+    /// 古い分は捨てて、最後の200KBだけ残す
+    func trim() {
+        guard let d = try? Data(contentsOf: url), d.count > 300_000 else { return }
+        let tail = d.suffix(200_000)
+        let from = tail.firstIndex(of: 10).map { tail.index(after: $0) } ?? tail.startIndex
+        try? tail[from...].write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
     var text: String { (try? String(contentsOf: url, encoding: .utf8)) ?? "" }
     func clear() { try? FileManager.default.removeItem(at: url) }
 }

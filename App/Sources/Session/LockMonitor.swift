@@ -38,13 +38,15 @@ final class LockMonitor: NSObject, CXCallObserverDelegate {
             MainActor.assumeIsolated { self?.settle(.leftSuspected) }
         }
         poll = Task { [weak self] in
+            // 集中の音を流していると猶予が切れないので、45秒で打ち切る(ロックの反映は遅くても40秒ほど)
+            let began = DeviceClock.mono
             while !Task.isCancelled {
                 guard let self else { return }
                 if !UIApplication.shared.isProtectedDataAvailable {
                     self.settle(.locked("データ保護"))
                     return
                 }
-                if UIApplication.shared.backgroundTimeRemaining < 2 {
+                if UIApplication.shared.backgroundTimeRemaining < 2 || DeviceClock.mono - began > 45 {
                     self.settle(.leftSuspected)
                     return
                 }

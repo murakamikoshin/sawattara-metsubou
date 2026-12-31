@@ -1,0 +1,65 @@
+rules_version = '2';
+// 共同の島。時間の水増し・他人の書き換え・一覧の取得を、ここで全部弾く。
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /islands/{code} {
+      function me() { return request.auth.uid; }
+      function old() { return resource.data; }
+      function now() { return request.resource.data; }
+      function changed() { return now().diff(old()).affectedKeys(); }
+      function onlyMine(field) { return now()[field].diff(old()[field]).affectedKeys().hasOnly([me()]); }
+      function nameOK(n) { return n is int && n >= 0 && n < 144; }
+      function fresh(m) { return m.keys().hasOnly(['n','m','e','d','t']) && nameOK(m.n) && m.m == 0 && m.t == 0 && m.d == 0 && m.e is int; }
+      function mine() { return old().members[me()]; }
+      // 滅亡で世代が進んでいたら、自分の分は0から数える
+      function before() { return mine().e == old().epoch ? mine().m : 0; }
+
+      // 合言葉を知っている人だけが1つずつ読める。一覧は取れない
+      allow get: if request.auth != null;
+      allow list, delete: if false;
+
+      allow create: if request.auth != null && code.matches('^[0-9]{8}$')
+        && now().keys().hasOnly(['v','minutes','epoch','members','sessions','active'])
+        && now().v == 1 && now().minutes == 0 && now().epoch == 0 && now().active == request.time
+        && now().members.keys().hasOnly([me()]) && fresh(now().members[me()]) && now().members[me()].e == 0
+        && now().sessions.size() == 0;
+
+      function joining() {
+        return !(me() in old().members) && changed().hasOnly(['members']) && onlyMine('members')
+          && now().members.size() <= 5 && fresh(now().members[me()]) && now().members[me()].e == old().epoch;
+      }
+      function leaving() {
+        return me() in old().members && !(me() in now().members) && changed().hasOnly(['members','sessions'])
+          && onlyMine('members') && onlyMine('sessions') && !(me() in now().sessions);
+      }
+      function starting() {
+        return me() in old().members && changed().hasOnly(['sessions']) && onlyMine('sessions')
+          && now().sessions[me()].keys().hasOnly(['s','p'])
+          && now().sessions[me()].s == request.time
+          && now().sessions[me()].p is int && now().sessions[me()].p >= 1 && now().sessions[me()].p <= 100000;
+      }
+      // 完走: 開始から予定の時間が過ぎていて、増えた分が予定と同じときだけ
+      function finishing() {
+        let s = old().sessions[me()];
+        let m = now().members[me()];
+        let sum = old().minutes + s.p;
+        return me() in old().members && me() in old().sessions && !(me() in now().sessions)
+          && changed().hasOnly(['minutes','members','sessions','active']) && onlyMine('members') && onlyMine('sessions')
+          && request.time >= s.s + duration.value(s.p, 'm')
+          && now().minutes == (sum > 1800 ? 1800 : sum) && now().active == request.time
+          && m.keys().hasOnly(['n','m','e','d','t']) && nameOK(m.n) && m.e == old().epoch && m.m == before() + s.p
+          && m.d is int && m.t is int && m.t >= s.p && m.t <= m.m + 100000;
+      }
+      // 滅亡: 集中を始めていた本人だけが起こせる
+      function dooming() {
+        return me() in old().members && me() in old().sessions && !(me() in now().sessions)
+          && changed().hasOnly(['minutes','epoch','last','sessions','active']) && onlyMine('sessions')
+          && now().minutes == 0 && now().epoch == old().epoch + 1 && now().active == request.time
+          && now().last.keys().hasOnly(['u','n','c','m','at']) && now().last.u == me() && nameOK(now().last.n)
+          && now().last.c in ['touched','leftApp','unlocked','relaunched'] && now().last.m == old().minutes && now().last.at == request.time;
+      }
+      allow update: if request.auth != null && (joining() || leaving() || starting() || finishing() || dooming());
+    }
+    match /{rest=**} { allow read, write: if false; }
+  }
+}

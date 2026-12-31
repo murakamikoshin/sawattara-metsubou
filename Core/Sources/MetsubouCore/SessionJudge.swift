@@ -60,8 +60,15 @@ public struct FocusSession: Codable, Equatable, Sendable {
     public var startDate: Date
     public var hasPasscode: Bool
     public var away: Away?
+    /// どの島のための集中か
+    public var target: Target
+    /// 始めたときにお守りを持っていたか。あとから買った分は効かない
+    public var charmed: Bool
 
-    public init(id: UUID = UUID(), minutes: Int, now: ClockReading, countdown: Double, date: Date, hasPasscode: Bool) {
+    public init(id: UUID = UUID(), minutes: Int, now: ClockReading, countdown: Double, date: Date, hasPasscode: Bool,
+                target: Target = .solo(.south), charmed: Bool = false) {
+        self.target = target
+        self.charmed = charmed
         self.id = id
         self.minutes = max(1, minutes)
         self.armedMono = now.mono
