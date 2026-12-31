@@ -1,0 +1,24 @@
+# 共同の島の規則のテスト
+name: Rules
+on:
+  push:
+    branches: [main]
+    paths: [firebase/**, .github/workflows/rules.yml]
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - working-directory: firebase
+        run: |
+          npm i --no-audit --no-fund >/dev/null
+          npm test > "$RUNNER_TEMP/r.log" 2>&1 || { grep -E "^✖|not ok|Error" "$RUNNER_TEMP/r.log" | sort -u | head -9 | sed 's/^/::error::/'; exit 1; }
+          grep -E "^# (tests|pass|fail)|^ℹ (tests|pass|fail)" "$RUNNER_TEMP/r.log"

@@ -16,11 +16,16 @@ final class Ads: NSObject, FullScreenContentDelegate {
     private var closed: ((Bool) -> Void)?
     private var earned = false
 
-    private static func unit(_ k: String) -> String? {
+    /// TestFlight や開発中は、Google のテスト用広告にする。自分で本物の広告を押すと不正な操作とみなされるため
+    private static let testing = Bundle.main.appStoreReceiptURL?.lastPathComponent != "receipt"
+    private static func unit(_ k: String, test: String) -> String? {
+        if testing { return "ca-app-pub-3940256099942544/" + test }
         let v = Bundle.main.object(forInfoDictionaryKey: k) as? String ?? ""
         return v.hasPrefix("ca-app-pub-") ? v : nil
     }
-    static let rewardedUnit = unit("AdUnitRewarded"), interstitialUnit = unit("AdUnitInterstitial"), bannerUnit = unit("AdUnitBanner")
+    static let rewardedUnit = unit("AdUnitRewarded", test: "1712485313")
+    static let interstitialUnit = unit("AdUnitInterstitial", test: "4411468910")
+    static let bannerUnit = unit("AdUnitBanner", test: "2435281174")
     static var configured: Bool { rewardedUnit != nil }
 
     /// 追跡の許可をもう聞いてあるか。聞くのは最初の広告の直前に1回だけ
