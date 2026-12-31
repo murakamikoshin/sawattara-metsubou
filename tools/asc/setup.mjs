@@ -24,7 +24,7 @@ await step("age", async () => {
   const info = (await get(`/v1/apps/${app.id}/appInfos`)).data[0], d = (await get(`/v1/appInfos/${info.id}/ageRatingDeclaration`)).data, a = {};
   const YES = { advertising: true }, SET = { violenceCartoonOrFantasy: "INFREQUENT_OR_MILD" };
   const FLAG = /^(advertising|gambling|lootBox|unrestrictedWebAccess|userGeneratedContent|messagingAndChat|parentalControls|ageAssurance|healthOrWellnessTopics|locationSharing|dating.*|social.*)$/;
-  for (const k of Object.keys(d.attributes)) { if (/override|kidsAgeBand|developerAgeRatingInfoUrl/i.test(k)) continue; a[k] = YES[k] ?? SET[k] ?? (typeof d.attributes[k] === "boolean" || FLAG.test(k) ? false : "NONE"); }
+  for (const k of Object.keys(d.attributes)) { if (/override|korea|grac|kidsAgeBand|developerAgeRatingInfoUrl/i.test(k)) continue; a[k] = YES[k] ?? SET[k] ?? (typeof d.attributes[k] === "boolean" || FLAG.test(k) ? false : "NONE"); }
   await attempt("年齢", async () => {
     // 質問は増えることがある。真偽で答える項目は、断られたら「いいえ」に直して出し直す
     for (let i = 0; i < 12; i++) try { await patch(`/v1/ageRatingDeclarations/${d.id}`, "ageRatingDeclarations", d.id, a); break; } catch (e) {
@@ -103,7 +103,7 @@ await step("gamecenter", async () => {
   const have = (await get(`/v1/gameCenterDetails/${gc.id}/gameCenterLeaderboards?limit=50`)).data;
   for (const b of [{ id: "metsubou.alive", ref: "Alive (weekly)", type: "MOST_RECENT_SCORE", ja: "生存中" }, { id: "metsubou.lost", ref: "Lost (weekly)", type: "BEST_SCORE", ja: "今週の滅亡" }]) {
     let x = have.find(h => h.attributes.vendorIdentifier === b.id);
-    x ||= await attempt(`番付 ${b.ja}`, async () => (await post("/v1/gameCenterLeaderboards", "gameCenterLeaderboards", { referenceName: b.ref, vendorIdentifier: b.id, defaultFormatter: "INTEGER", submissionType: b.type, scoreSortType: "DESC", scoreRangeStart: "0", scoreRangeEnd: "500000", recurrenceStartDate: start, recurrenceDuration: "P7DT0H0M0S", recurrenceRule: "FREQ=WEEKLY;INTERVAL=1" }, { gameCenterDetail: one("gameCenterDetails", gc.id) })).data);
+    x ||= await attempt(`番付 ${b.ja}`, async () => (await post("/v1/gameCenterLeaderboards", "gameCenterLeaderboards", { referenceName: b.ref, vendorIdentifier: b.id, defaultFormatter: "INTEGER", submissionType: b.type, scoreSortType: "DESC", scoreRangeStart: "0", scoreRangeEnd: "500000", recurrenceStartDate: start, recurrenceDuration: "PT168H", recurrenceRule: "FREQ=WEEKLY;INTERVAL=1" }, { gameCenterDetail: one("gameCenterDetails", gc.id) })).data);
     if (!x) continue;
     console.log("  ", b.id, JSON.stringify(x.attributes));
     const loc = (await get(`/v1/gameCenterLeaderboards/${x.id}/localizations`)).data.find(l => l.attributes.locale === "ja");
