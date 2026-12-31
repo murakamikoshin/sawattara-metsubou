@@ -59,7 +59,7 @@ function pokeTitle(pt){if(W.busy()||!three)return;const me=++pk;W.freeze();W.pok
   if(e=='hit'){boom();buzz('doom');T.dataset.s='fall';await wait(1.1);if(me!=pk||T.dataset.s!='fall')return;$('say').textContent=SAY[said=(said+1)%SAY.length];T.classList.add('said')}
   if(e=='sunk')W.mood('morning');
   if(e=='risen'){T.classList.remove('said');T.dataset.s='back';if(U.scr=='title')W.grow(100,15,'log');setTimeout(()=>{if(me==pk&&T.dataset.s=='back')T.dataset.s=''},1300)}},pt,'boom')}
-$('start').onclick=()=>{if(W.busy())return;act('seenTitle');home()};
+let going=false; $('start').onclick=async()=>{if(going)return;going=true;while(W.busy())await wait(.1);going=false;if(U.scr!='title')return;act('seenTitle');home()}; // 爆発の途中で押されたら、終わりしだい進む
 
 // ---- ホーム
 const resting=t=>t!='co'&&mins(t)>=goal(t);

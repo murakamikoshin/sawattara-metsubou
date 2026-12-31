@@ -8,7 +8,9 @@ final class FlowTests: XCTestCase {
 
     func testFlow() {
         app.launch()
-        tap("はじめる"); shot("home")
+        need("はじめる", 90); sleep(8); alive(); shot("title")
+        for _ in 0..<3 where !button("記録").exists { button("はじめる").tap(); _ = button("記録").waitForExistence(timeout: 20) }
+        shot("home")
         for n in ["記録", "番付", "島", "売店", "設定"] { tap(n); sleep(3); shot(n); tap("閉じる") }
 
         // 触ったら滅亡
