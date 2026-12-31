@@ -23,6 +23,18 @@ async function report() {
   }
 }
 
+// 課金を1つ選んで、中身を全部見る
+async function inspect() {
+  for (const p of (await iaps()).slice(0, 2)) {
+    console.log("==", p.attributes.productId, JSON.stringify(p.attributes));
+    for (const u of [`/v2/inAppPurchases/${p.id}/versions`, `/v2/inAppPurchases/${p.id}/inAppPurchaseLocalizations`, `/v2/inAppPurchases/${p.id}/iapPriceSchedule?include=manualPrices,baseTerritory`, `/v2/inAppPurchases/${p.id}/inAppPurchaseAvailability?include=availableTerritories`, `/v2/inAppPurchases/${p.id}/appStoreReviewScreenshot`]) {
+      const r = await get(u).catch(e => ({ data: e.message })), f = x => x?.attributes ? { id: x.id, ...x.attributes } : x;
+      console.log(u.split("/").pop().split("?")[0], JSON.stringify([].concat(r.data).map(f), (k, v) => /Url|asset$|uploadOperations|imageAsset/.test(k) ? undefined : v), JSON.stringify((r.included || []).slice(0, 3).map(f)));
+      if (u.endsWith("versions")) for (const v of [].concat(r.data)) if (v.id) console.log("  versionの説明", JSON.stringify((await get(`/v1/inAppPurchaseVersions/${v.id}/localizations`).catch(e => ({ data: e.message }))).data.map?.(f)));
+    }
+  }
+}
+if (req.inspect) { await inspect(); process.exit(0); }
 if (!req.build) { await report(); process.exit(0); }
 if (!version) { console.log(`直せる版がない: ${versions.map(v => v.attributes.appStoreState)}`); await report(); process.exit(1); }
 let build;
