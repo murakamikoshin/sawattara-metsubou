@@ -18,6 +18,7 @@ jobs:
         run: |
           brew install xcodegen >/dev/null
           xcodegen generate
-          set -o pipefail
           xcodebuild build -project Metsubou.xcodeproj -scheme Metsubou -configuration Release \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/b.log" | grep -E "(error|warning): |BUILD" || { tail -40 "$RUNNER_TEMP/b.log"; exit 1; }
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/b.log" 2>&1 && { grep -E "App/.*warning: " "$RUNNER_TEMP/b.log" | sort -u | head -20; exit 0; }
+          grep -E "error: " "$RUNNER_TEMP/b.log" | sort -u | head -9 | sed -E 's#^.*/(App|Shared|Core|Web)/#\1/#; s/^/::error::/'
+          exit 1

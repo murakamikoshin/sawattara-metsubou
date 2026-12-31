@@ -78,6 +78,16 @@ public struct Outcome: Codable, Equatable, Sendable {
     public var rankAlive: Int?
     /// 番付に送る「今週の滅亡」の分数
     public var rankLost: Int?
+
+    public init(kind: Kind, minutes: Int, before: Int, after: Int, finishedIsland: Bool = false, rankAlive: Int? = nil, rankLost: Int? = nil) {
+        self.kind = kind
+        self.minutes = minutes
+        self.before = before
+        self.after = after
+        self.finishedIsland = finishedIsland
+        self.rankAlive = rankAlive
+        self.rankLost = rankLost
+    }
 }
 
 /// 端末に残すもの全部。滅亡で消えるのは progress の1つと alive だけ。
