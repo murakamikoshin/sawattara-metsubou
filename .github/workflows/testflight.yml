@@ -38,6 +38,17 @@ jobs:
             -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             FIREBASE_API_KEY="$FIREBASE_API_KEY"
+      - name: 送る前に中身を確かめる
+        run: |
+          app="$RUNNER_TEMP/app.xcarchive/Products/Applications/Metsubou.app"; bad=0
+          test -f "$app/dist/index.html" || { echo "::error::画面のデータが入っていない"; bad=1; }
+          ls "$app/PlugIns" | grep -q appex || { echo "::error::ウィジェットが入っていない"; bad=1; }
+          # 値は出さず、入っているかだけを見る。広告のアプリIDが空だと、広告の準備をした瞬間に落ちる
+          for k in GADApplicationIdentifier FirebaseAPIKey FirebaseProjectID; do
+            v=$(/usr/libexec/PlistBuddy -c "Print :$k" "$app/Info.plist" 2>/dev/null || true)
+            case "$v" in ""|*'$('*) echo "::error::$k が入っていない"; bad=1;; *) echo "$k OK";; esac
+          done
+          exit $bad
       - name: Export and upload to TestFlight
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
