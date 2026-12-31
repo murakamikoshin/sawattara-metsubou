@@ -17,6 +17,11 @@ async function report() {
   for (const b of await builds()) console.log(`ビルド ${b.attributes.version} ${b.attributes.processingState} 暗号の申告=${b.attributes.usesNonExemptEncryption}`);
   const n = {}; for (const p of await iaps()) (n[p.attributes.state] ||= []).push(p.attributes.productId.replace("com.koshin.metsubou.", ""));
   for (const [s, l] of Object.entries(n)) console.log(`課金 ${s} ${l.length}個: ${l.join(" ")}`);
+  const img = {}, count = a => { const k = a.assetDeliveryState.state + " " + (a.assetDeliveryState.errors || []).map(e => e.code); img[k] = (img[k] || 0) + 1; };
+  for (const p of await iaps()) { const r = await get(`/v2/inAppPurchases/${p.id}/appStoreReviewScreenshot`).catch(() => null); if (r?.data) count(r.data.attributes); }
+  console.log("課金の画像", JSON.stringify(img));
+  for (const l of (await get(`/v1/appStoreVersions/${versions[0].id}/appStoreVersionLocalizations`)).data) for (const s of (await get(`/v1/appStoreVersionLocalizations/${l.id}/appScreenshotSets`)).data)
+    console.log("ストア画像", l.attributes.locale, s.attributes.screenshotDisplayType, (await get(`/v1/appScreenshotSets/${s.id}/appScreenshots`)).data.map(x => x.attributes.assetDeliveryState.state).join(" "));
   for (const s of (await get(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&limit=5`)).data) {
     const items = (await get(`/v1/reviewSubmissions/${s.id}/items?limit=50`)).data;
     console.log(`提出 ${s.attributes.state} ${s.attributes.submittedDate ?? ""} 中身${items.length}件: ${items.map(i => i.attributes.state).join(" ")}`);
