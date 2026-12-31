@@ -103,7 +103,7 @@ await step("gamecenter", async () => {
   const have = (await get(`/v1/gameCenterDetails/${gc.id}/gameCenterLeaderboards?limit=50`)).data;
   for (const b of [{ id: "metsubou.alive", ref: "Alive (weekly)", type: "MOST_RECENT_SCORE", ja: "生存中" }, { id: "metsubou.lost", ref: "Lost (weekly)", type: "BEST_SCORE", ja: "今週の滅亡" }]) {
     let x = have.find(h => h.attributes.vendorIdentifier === b.id);
-    x ||= await attempt(`番付 ${b.ja}`, async () => (await post("/v1/gameCenterLeaderboards", "gameCenterLeaderboards", { referenceName: b.ref, vendorIdentifier: b.id, defaultFormatter: "INTEGER", submissionType: b.type, scoreSortType: "DESC", scoreRangeStart: "0", scoreRangeEnd: "500000", recurrenceStartDate: start, recurrenceDuration: "PT168H", recurrenceRule: "FREQ=WEEKLY;INTERVAL=1" }, { gameCenterDetail: one("gameCenterDetails", gc.id) })).data);
+    x ||= await attempt(`番付 ${b.ja}`, async () => (await post("/v1/gameCenterLeaderboards", "gameCenterLeaderboards", { referenceName: b.ref, vendorIdentifier: b.id, defaultFormatter: "INTEGER", submissionType: b.type, scoreSortType: "DESC", scoreRangeStart: "0", scoreRangeEnd: "500000", recurrenceStartDate: start, recurrenceDuration: "PT168H", recurrenceRule: "FREQ=DAILY;INTERVAL=7" }, { gameCenterDetail: one("gameCenterDetails", gc.id) })).data);
     if (!x) continue;
     console.log("  ", b.id, JSON.stringify(x.attributes));
     const loc = (await get(`/v1/gameCenterLeaderboards/${x.id}/localizations`)).data.find(l => l.attributes.locale === "ja");
