@@ -12,3 +12,5 @@ __pycache__/
 App/*.entitlements
 App/Live-Info.plist
 Web/test/index.html
+Web/test/st/
+firebase/node_modules/
