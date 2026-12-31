@@ -48,6 +48,9 @@ jobs:
             v=$(/usr/libexec/PlistBuddy -c "Print :$k" "$app/Info.plist" 2>/dev/null || true)
             case "$v" in ""|*'$('*) echo "::error::$k が入っていない"; bad=1;; *) echo "$k OK";; esac
           done
+          for f in "$app" "$app"/PlugIns/*.appex; do
+            n=$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$f/Info.plist" | tr -dc 0-9); [ "$n" = 1 ] || { echo "::error::iPhone専用になっていない: $n"; bad=1; }
+          done
           exit $bad
       - name: Export and upload to TestFlight
         env:
