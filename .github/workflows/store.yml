@@ -20,4 +20,5 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           mkdir -p ~/private_keys && echo "$KEY" | base64 --decode > ~/private_keys/k.p8
-          ASC_KEY_PATH=~/private_keys/k.p8 if [ -f store/submit.json ]; then node tools/asc/submit.mjs; else node tools/asc/setup.mjs; fi
+          export ASC_KEY_PATH=~/private_keys/k.p8
+          if [ -f store/submit.json ]; then node tools/asc/submit.mjs; else node tools/asc/setup.mjs; fi
