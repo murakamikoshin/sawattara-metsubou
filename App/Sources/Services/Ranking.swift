@@ -9,6 +9,9 @@ final class Ranking {
         case alive = "metsubou.alive"
         case lost = "metsubou.lost"
     }
+    /// 最初の週が始まる時刻(1月4日 月曜 0時 日本時間)。それまでは Game Center が点数を受け取らない
+    static let opens = Date(timeIntervalSince1970: 1_798_988_400)
+
     struct Row { var rank: Int; var name: Int; var gold: Bool; var minutes: Int; var me: Bool }
     enum Page {
         case ok(rows: [Row], me: Row?)

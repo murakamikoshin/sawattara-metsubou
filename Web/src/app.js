@@ -48,7 +48,7 @@ const buzz=k=>call('haptic',{kind:k});
 addEventListener('pointerdown',()=>snd(()=>{}),true);
 
 // ---- 確認の紙
-function ask({title,text,ok,img,note}){return new Promise(r=>{$('bn').textContent=title;$('bd').textContent=text;$('bok').textContent=ok;$('bi').hidden=!img;if(img)$('bi').src=img;$('bnote').textContent=note||'';$('bnote').hidden=!note;$('buy').hidden=false;const end=v=>{$('buy').hidden=true;r(v)};$('bok').onclick=()=>end(true);$('bno').onclick=()=>end(false)})}
+function ask({title,text,ok,img,note}){$('bf').hidden=true;$('buy').classList.remove('top');return new Promise(r=>{$('bn').textContent=title;$('bd').textContent=text;$('bok').textContent=ok;$('bi').hidden=!img;if(img)$('bi').src=img;$('bnote').textContent=note||'';$('bnote').hidden=!note;$('buy').hidden=false;const end=v=>{$('buy').hidden=true;r(v)};$('bok').onclick=()=>end(true);$('bno').onclick=()=>end(false)})}
 let tt=0; const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('toast').hidden=true},3600)};
 
 // ---- タイトル(初回だけ)
@@ -163,7 +163,7 @@ $('mout').onclick=async e=>{if(await ask({title:'島を出る',text:'あなた�
 // ---- 売店
 const PR={all:['全部入り','広告なし、島ぜんぶ、下の買い切りぜんぶ'],islands:['島ぜんぶ','有料の4島'],noads:['広告なし','広告が消える。飾りは動画なしでもらえる'],
  'island.sakura':['桜の島','20時間で完成。最後は花の都'],'island.candy':['お菓子の島','15時間で完成。最後はお菓子の国'],'island.volcano':['火山の島','30時間で完成。最後は飛行船の都'],'island.desert':['砂漠の島','50時間で完成。最後は太陽の都'],
- 'doom.meteor':['隕石','滅亡のとき、空から落ちてくる'],'doom.tsunami':['大津波','滅亡のとき、波にのまれて沈む'],extra:['号外の滅亡届','滅亡届が新聞の号外になる'],blackboard:['黒板の画面','白い紙を黒板に変える'],sounds:['集中の音','雨・波・焚き火。ロック中も流れる'],goldname:['金のしこ名','番付の名前が金色になる'],decorations:['飾りぜんぶ','8種類が全部そろう'],details:['くわしい記録','月と年の合計、書き出し'],
+ 'doom.meteor':['隕石','滅亡のとき、空から落ちてくる'],'doom.tsunami':['大津波','滅亡のとき、波にのまれて沈む'],extra:['号外の滅亡届','滅亡届が新聞の号外になる'],blackboard:['黒板の画面','白い紙を黒板に変える'],sounds:['集中の音','雨・波・焚き火。ロック中も流れる'],goldname:['金の名前','番付の名前が金色になる'],decorations:['飾りぜんぶ','8種類が全部そろう'],details:['くわしい記録','月と年の合計、書き出し'],
  charm:['お守り','次の滅亡を1回だけ防ぐ。番付の時間は0に戻る。共同の島には効かない'],tip:['開発者を応援する','何ももらえません']};
 const price=id=>S.products[id]?.price??'';
 let buying=false; async function buy(id){if(buying)return false;buying=true;if(sheet)REPAINT[sheet]?.();try{const r=await act('buy',{id});if(r.error)toast(r.error);if(r.pending)toast('承認を待っています。承認されると自動で使えます。');return !!r.ok}finally{buying=false;if(sheet)REPAINT[sheet]?.()}}
@@ -189,7 +189,15 @@ const sw=(i,v)=>$(i).setAttribute('aria-checked',!!v);
 function settings(){$('tot').textContent=dur(S.total);$('best').textContent=dur(S.best);$('dc').textContent=S.deaths+'回';sw('snd',S.sound);sw('hap',S.haptics);sw('join',S.join);sw('nst',S.notifyStreak);sw('nwk',S.notifyWeekly);$('nm').textContent=shikona(S.name);$('nm').className=has('goldname')?'gold':'';
   const p=el('div','pick');if(has('sounds')){for(const [k,t] of[['none','なし'],['rain','雨'],['sea','波'],['fire','焚き火']]){const b=el('button',S.amb==k?'on':'',t);b.setAttribute('aria-pressed',S.amb==k);b.onclick=()=>act('setAmb',{amb:k});p.append(b)}$('ambd').replaceChildren(p)}else{const b=el('button','buy',price('sounds')||'準備中');b.disabled=!price('sounds')||buying;b.onclick=()=>buy('sounds');$('ambd').replaceChildren(b)}
   open('sett',settings)}
-$('sb').onclick=settings; $('nmb').onclick=()=>act('rename');
+$('sb').onclick=settings; $('nmb').onclick=$('men2').onclick=()=>naming();
+// 名前を決める。使えない文字は、閉じずにその場で言う
+async function naming(){const i=$('bin'),p=ask({title:'番付の名前',text:'ひらがな・カタカナ・英数字で8文字まで。番付と共同の島で、ほかの人にも見えます。本名は入れないでください。',ok:'この名前にする'});
+  $('buy').classList.add('top');$('bf').hidden=false;$('ber').textContent='';i.value=S.ownName?shikona(S.name):'';i.focus();
+  const close=()=>{i.blur();scrollTo(0,0);$('bno').click()},done=()=>{close();settle()},settle=()=>{if(sheet=='rank')rank(board);else if(sheet=='sett')settings()};
+  $('bok').onclick=async()=>{const r=await act('rename',{text:i.value});if(r.error)$('ber').textContent=r.error;else done()};
+  $('brd').onclick=async()=>{await act('rename');done()};i.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)$('bok').click()};await p;scrollTo(0,0)}
+// 番付でほかの人の名前を押したとき
+async function hideName(a){if(a.me||!await ask({title:shikona(a.name),text:'この名前を見えなくして、別の名前に置きかえますか。',ok:'この名前を隠す',note:'いやな名前は、設定の「お問い合わせ」から知らせてください。'}))return;await act('hideName',{key:a.key});rank(board)}
 for(const [i,k] of[['snd','sound'],['hap','haptics'],['join','join'],['nst','notifyStreak'],['nwk','notifyWeekly']])$(i).onclick=()=>act('setting',{key:k,on:$(i).getAttribute('aria-checked')!='true'});
 for(const [i,w] of[['lpr','privacy'],['lct','contact']])$(i).onclick=()=>call('open',{page:w});
 $('lgs').onclick=()=>call('shareLog');
@@ -208,12 +216,12 @@ function more(){const M=$('more'),p=el('p','note');M.replaceChildren();p.append(
 const KAKU=['横綱','大関','関脇','小結','前頭','前頭']; let board=0,rk=0;
 $('rb').onclick=()=>rank(0);$('t0').onclick=()=>rank(0);$('t1').onclick=()=>rank(1);
 async function rank(k){board=k;const me=++rk;paintRank({status:'loading',rows:[]});const r=await call('rank',{board:k});if(me==rk&&sheet=='rank')paintRank(r)}
-const RS={loading:'番付を読み込んでいます。',signedOut:'番付を見るには、iPhoneの「設定」でGame Centerにサインインしてください。タイマーはサインインなしで使えます。',failed:'いま番付を読み込めません。通信を確かめて、もう一度開いてください。'};
+const RS={notYet:'最初の番付は、1月4日（月）の0時に始まります。それまでは、だれの名前も載りません。始まったあとにアプリを開くと、続いた時間が載ります。',loading:'番付を読み込んでいます。',signedOut:'番付を見るには、iPhoneの「設定」でGame Centerにサインインしてください。タイマーはサインインなしで使えます。',failed:'いま番付を読み込めません。通信を確かめて、もう一度開いてください。'};
 function paintRank(r){$('t0').setAttribute('aria-selected',!board);$('t1').setAttribute('aria-selected',!!board);const ok=r.status=='ok',rows=ok?r.rows:[];$('rs').hidden=ok&&rows.length>0;$('rs').textContent=RS[r.status]??(board?'今週はまだ、だれも滅亡していません。':'まだだれも載っていません。1回集中すると載ります。');$('rl').hidden=!rows.length;
-  $('rl').replaceChildren(...rows.slice(0,6).map((a,i)=>{const li=el('li'),t=el('span','t',a.minutes>=60?num(Math.floor(a.minutes/60)):a.minutes),nm=el('span','n m'+(a.gold?' gold':''),shikona(a.name));li.style.setProperty('--z',[46,38,32,28,25,22][i]+'px');t.append(el('small','',a.minutes>=60?'時間':'分'));li.append(el('span','k',KAKU[i]),nm,t);return li}));
+  $('rl').replaceChildren(...rows.slice(0,6).map((a,i)=>{const li=el('li'),t=el('span','t',a.minutes>=60?num(Math.floor(a.minutes/60)):a.minutes),nm=el('span','n m'+(a.gold?' gold':''),shikona(a.name));nm.onclick=()=>hideName(a);li.style.setProperty('--z',[46,38,32,28,25,22][i]+'px');t.append(el('small','',a.minutes>=60?'時間':'分'));li.append(el('span','k',KAKU[i]),nm,t);return li}));
   $('rl').style.gridTemplateColumns=['1.75fr','1.4fr','1.15fr','1fr','.9fr','.8fr'].slice(0,Math.max(1,rows.length)).join(' ');
-  $('rl2').replaceChildren(...rows.slice(6).map(a=>{const li=el('li',a.me?'me':'');li.append(el('span','',`${a.rank}`),el('span',a.gold?'gold':'',shikona(a.name)),el('span','',dur(a.minutes)));return li}));
-  const m=ok&&r.me;$('me').hidden=!m;if(m){$('mer').textContent=`${num(m.rank)}位`;$('men').textContent=shikona(S.name);$('men').className=has('goldname')?'gold':'';$('met').textContent=dur(m.minutes)}
+  $('rl2').replaceChildren(...rows.slice(6).map(a=>{const li=el('li',a.me?'me':'');li.append(el('span','',`${a.rank}`),el('span',a.gold?'gold':'',shikona(a.name)),el('span','',dur(a.minutes)));li.onclick=()=>hideName(a);return li}));
+  const wait=r.status=='notYet',m=ok&&r.me||((ok||wait)&&{rank:0,minutes:board?0:S.alive});$('me').hidden=!m;if(m){$('mer').textContent=m.rank?`${num(m.rank)}位`:wait?'開始前':'まだ載っていません';$('men').textContent=shikona(S.name);$('men').className=has('goldname')?'gold':'';$('met').textContent=m.minutes?dur(m.minutes):''}
   $('rn').textContent=(board?'月曜0時から数えて、1回で失った時間が長い順。':'滅亡せずに続いた時間が長い順。1週間集中しないと外れます。')+(S.join?'':'設定で「全国番付に載る」が切になっているので、あなたは載りません。');open('rank',()=>{})}
 
 // ---- 触る

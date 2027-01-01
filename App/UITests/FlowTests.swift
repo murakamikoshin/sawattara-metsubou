@@ -21,6 +21,10 @@ final class FlowTests: XCTestCase {
         begin(); need("次の時間を決める", 150); shot("done"); tap("次の時間を決める")
         sleep(5); allow(); sleep(10); alive(); shot("after")
 
+        // ほかへ移ったまま時間が過ぎても、滅亡。裏にいる間に決まって、知らせが出る
+        begin(); XCUIDevice.shared.press(.home); sleep(85); app.activate()
+        need("無人島からやり直す", 90); shot("left"); tap("無人島からやり直す")
+
         // 途中で閉じたら滅亡
         begin(); app.terminate(); sleep(2); app.launch()
         need("無人島からやり直す", 120); shot("relaunched")

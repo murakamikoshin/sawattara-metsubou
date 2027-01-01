@@ -8,7 +8,8 @@ service cloud.firestore {
       function now() { return request.resource.data; }
       function changed() { return now().diff(old()).affectedKeys(); }
       function onlyMine(field) { return now()[field].diff(old()[field]).affectedKeys().hasOnly([me()]); }
-      function nameOK(n) { return n is int && n >= 0 && n < 144; }
+      // 名前は番号に詰めてある(Shikona.swift)。文字としておかしい番号は、見る側がおまかせの名前に直す
+      function nameOK(n) { return n is int && n >= 0; }
       function fresh(m) { return m.keys().hasOnly(['n','m','e','d','t']) && nameOK(m.n) && m.m == 0 && m.t == 0 && m.d == 0 && m.e is int; }
       function mine() { return old().members[me()]; }
       // 滅亡で世代が進んでいたら、自分の分は0から数える

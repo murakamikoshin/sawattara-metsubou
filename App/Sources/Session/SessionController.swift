@@ -30,6 +30,8 @@ final class SessionController {
     @ObservationIgnored var onResult: ((Result) -> Void)?
     /// 前に戻ったが集中は続いているとき(通話のあとなど)
     @ObservationIgnored var onResume: (() -> Void)?
+    /// 裏にいる間に、離脱したと決まったとき
+    @ObservationIgnored var onLeft: ((FocusSession) -> Void)?
     @ObservationIgnored private var point: CGPoint?
     @ObservationIgnored private let store = SessionStore()
     @ObservationIgnored private let judge = SessionJudge()
@@ -65,13 +67,13 @@ final class SessionController {
 
         result = nil
         let s = FocusSession(minutes: minutes, now: DeviceClock.now, countdown: Self.countdownSeconds,
-                             date: Date(), hasPasscode: DeviceClock.hasPasscode, target: target, charmed: charmed)
+                             date: Date(), hasPasscode: DeviceClock.hasPasscode, locksAtOnce: DeviceClock.locksAtOnce, target: target, charmed: charmed)
         session = s
         store.save(s)
         // パスコードがない端末はロックを見分けられないので、画面をつけたままにする
         UIApplication.shared.isIdleTimerDisabled = !s.hasPasscode
         scheduleNotice(for: s)
-        log.add("開始 \(s.minutes)分 パスコード\(s.hasPasscode ? "あり" : "なし") 起動ID\(s.bootID == nil ? "なし" : "あり") \(UIDevice.current.systemVersion) 低電力\(ProcessInfo.processInfo.isLowPowerModeEnabled ? "入" : "切")")
+        log.add("開始 \(s.minutes)分 パスコード\(s.hasPasscode ? "あり" : "なし") 即ロック\(s.locksAtOnce == true ? "あり" : "なし") 起動ID\(s.bootID == nil ? "なし" : "あり") \(UIDevice.current.systemVersion) 低電力\(ProcessInfo.processInfo.isLowPowerModeEnabled ? "入" : "切")")
         runTicker()
     }
 
@@ -110,18 +112,28 @@ final class SessionController {
         case .call:
             log.add("通話の動き")
             guard s.away != nil else { return }
-            s.away?.callSeen = true
+            s.noteCall()
         case .locked(let how):
             guard s.away != nil else { return }
-            s.away?.note(.locked, at: now)
+            s.note(.locked, at: now)
             log.add("ロックを確認(\(how)) 裏に回って\(fmt(s.away?.evidenceDelay ?? 0))")
         case .leftSuspected:
             guard s.away != nil else { return }
-            s.away?.note(.leftSuspected, at: now)
+            s.note(.leftSuspected, at: now)
             log.add("離脱の疑い 裏に回って\(fmt(s.away?.evidenceDelay ?? 0))")
+        case .used:
+            guard s.away != nil else { return }
+            s.note(.usedAfterUnlock, at: now)
+            log.add("ロックが外れたまま使われている 裏に回って\(fmt(s.away?.evidenceDelay ?? 0))")
         }
+        let leftNow = s.leftForSure && session?.leftForSure == false
         session = s
         store.save(s)
+        if leftNow {
+            // 「終わりました」の代わりに、滅亡をその場で知らせる。結果の画面は、次に開いたときに出す
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.noticeID])
+            onLeft?(s)
+        }
     }
 
     private func becameActive() {
@@ -130,7 +142,7 @@ final class SessionController {
         monitor.endWatching()
         guard session != nil else { return }
         if was {
-            if monitor.callActive { session?.away?.callSeen = true }
+            if monitor.callActive { session?.noteCall() }
             log.add("前に戻った")
             decide(.returned)
             if session != nil {

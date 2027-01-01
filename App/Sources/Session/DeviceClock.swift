@@ -26,6 +26,14 @@ enum DeviceClock {
         return s.isEmpty ? nil : s
     }()
 
+    /// Face ID / Touch ID を使っている端末は、ロックするとすぐ鍵がかかる(パスコードだけの端末は、かかるまでの時間を延ばせる)
+    static var locksAtOnce: Bool {
+        let c = LAContext()
+        var e: NSError?
+        if c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &e) { return true }
+        return e?.code == LAError.biometryLockout.rawValue
+    }
+
     static var hasPasscode: Bool {
         LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
     }

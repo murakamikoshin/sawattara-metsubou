@@ -22,6 +22,8 @@ struct Saved: Codable {
     /// 圏外で終わった回。つながったときに送る
     var outbox: [Outgoing] = []
     var flag = false
+    /// 番付で見えなくした名前
+    var hidden: [Int]?
 
     struct Outgoing: Codable, Equatable {
         var code: String

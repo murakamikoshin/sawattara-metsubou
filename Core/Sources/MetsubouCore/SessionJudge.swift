@@ -24,6 +24,8 @@ public struct Away: Codable, Equatable, Sendable {
         case locked
         /// 観測できる時間が切れるまで、ロックされなかった
         case leftSuspected
+        /// 一度ロックされたあと、ロックが外れたまま使われ続けた(音を流していて、裏でも動けるときだけ分かる)
+        case usedAfterUnlock
     }
 
     public var beganAt: Double
@@ -41,8 +43,13 @@ public struct Away: Codable, Equatable, Sendable {
 
     /// 最初に決まった証拠を採用する。ロックだけは、あとから分かっても上書きする(迷ったらセーフ)。
     public mutating func note(_ e: Evidence, at mono: Double) {
-        guard e != .unknown, evidence != .locked else { return }
-        if evidence == .leftSuspected && e != .locked { return }
+        guard e != .unknown else { return }
+        switch evidence {
+        case .unknown: break
+        case .locked: guard e == .usedAfterUnlock else { return }
+        case .leftSuspected: guard e == .locked else { return }
+        case .usedAfterUnlock: return
+        }
         evidence = e
         evidenceDelay = mono - beganAt
     }
@@ -59,6 +66,9 @@ public struct FocusSession: Codable, Equatable, Sendable {
     /// 表示と集計用の日時。判定には使わない
     public var startDate: Date
     public var hasPasscode: Bool
+    /// ロックするとすぐ鍵がかかる端末か(Face ID / Touch ID を使っている)。
+    /// 鍵がかかるまでの時間を延ばせる端末では、ロックが遅れて見えるので、離脱と言い切らない
+    public var locksAtOnce: Bool?
     public var away: Away?
     /// どの島のための集中か
     public var target: Target
@@ -66,7 +76,8 @@ public struct FocusSession: Codable, Equatable, Sendable {
     public var charmed: Bool
 
     public init(id: UUID = UUID(), minutes: Int, now: ClockReading, countdown: Double, date: Date, hasPasscode: Bool,
-                target: Target = .solo(.south), charmed: Bool = false) {
+                locksAtOnce: Bool = false, target: Target = .solo(.south), charmed: Bool = false) {
+        self.locksAtOnce = locksAtOnce
         self.target = target
         self.charmed = charmed
         self.id = id
@@ -79,6 +90,19 @@ public struct FocusSession: Codable, Equatable, Sendable {
     }
 
     public var duration: Double { Double(minutes) * 60 }
+
+    /// 裏に回っている間に、離脱したと言い切れるか。時間が過ぎてから裏に回った分は数えない
+    public var leftForSure: Bool {
+        guard let a = away, !a.callSeen, a.beganAt < startMono + duration else { return false }
+        switch a.evidence {
+        case .unknown, .locked: return false
+        case .usedAfterUnlock: return true
+        case .leftSuspected: return !hasPasscode || locksAtOnce == true
+        }
+    }
+    /// 証拠を足す。離脱したと決まったあとは、ロックされても通話が来ても変わらない
+    public mutating func note(_ e: Away.Evidence, at mono: Double) { if !leftForSure { away?.note(e, at: mono) } }
+    public mutating func noteCall() { if !leftForSure { away?.callSeen = true } }
     public func elapsed(at mono: Double) -> Double { mono - startMono }
     public func remaining(at mono: Double) -> Double { max(0, duration - elapsed(at: mono)) }
 }
@@ -107,13 +131,7 @@ public enum SessionEvent: Equatable, Sendable {
 }
 
 public struct SessionJudge: Sendable {
-    /// 時間が過ぎてから戻り、「離脱の疑い」が残っていたときに滅亡にするか。
-    /// 実機テストで誤判定が0件と分かるまでは false(完走にする)。
-    public var doomsSuspectedLeaveAfterEnd: Bool
-
-    public init(doomsSuspectedLeaveAfterEnd: Bool = false) {
-        self.doomsSuspectedLeaveAfterEnd = doomsSuspectedLeaveAfterEnd
-    }
+    public init() {}
 
     public func judge(_ s: FocusSession, _ event: SessionEvent, now: ClockReading) -> Verdict {
         if rebooted(s, now) { return .void }
@@ -134,17 +152,13 @@ public struct SessionJudge: Sendable {
                 return over ? .completed : .running
             }
             if !over {
+                if s.leftForSure { return .doomed(.leftApp) }
                 if event == .relaunched { return .doomed(.relaunched) }
                 // 裏に回った記録がないのに「戻った」と言われたら、触った証拠がないので続ける
                 guard let away = s.away else { return .running }
                 return .doomed(away.evidence == .locked ? .unlocked : .leftApp)
             }
-            guard let away = s.away, away.evidence == .leftSuspected else { return .completed }
-            // 時間が過ぎてから裏に回ったのなら、もう守りきっている
-            if away.beganAt >= s.startMono + s.duration { return .completed }
-            // パスコードがない端末は画面をつけっぱなしにしているので、裏に回ること自体が離脱
-            if !s.hasPasscode { return .doomed(.leftApp) }
-            return doomsSuspectedLeaveAfterEnd ? .doomed(.leftApp) : .completed
+            return s.leftForSure ? .doomed(.leftApp) : .completed
         }
     }
 

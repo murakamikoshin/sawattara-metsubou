@@ -30,6 +30,13 @@ final class AppModel {
         s.game.charm = CharmBox.count
         session.onResult = { [weak self] in self?.finished($0) }
         session.onResume = { [weak self] in self?.tellSession() }
+        session.onLeft = { [weak self] f in
+            self?.ambient.stop()
+            LiveTimer.endAll()
+            var t = "育てていた島", solo = true
+            if case .shared = f.target { t = "共同の島"; solo = false }
+            Notices.now("doomed", title: f.charmed && solo ? "お守りが身代わりになりました" : "\(t)が滅亡しました", body: "集中の途中で、ほかのアプリを開いたためです。")
+        }
         shop.onChange = { [weak self] in self?.push() }
         shop.onCharm = { [weak self] in self?.addCharm() }
         ads.onChange = { [weak self] in self?.adsStarted = self?.ads.started ?? false; self?.push() }
@@ -222,7 +229,7 @@ final class AppModel {
         await flush()
         await refreshShared()
         if let i = s.shared, i.epoch > before, let l = i.last, l.uid != islands.uid {
-            Notices.now("shared", title: "共同の島が滅亡しました", body: "\(Shikona.name(l.name))がスマホを使ったためです。")
+            Notices.now("shared", title: "共同の島が滅亡しました", body: "\(shown(l.name))がスマホを使ったためです。")
         }
     }
     var wantsBackgroundCheck: Bool { s.shared != nil }
@@ -270,8 +277,16 @@ final class AppModel {
             if owns(.sounds) { ambient.play(Ambient.Kind(rawValue: s.amb) ?? .none, for: 3.5) }
         case "setting": setting(a["key"] as? String ?? "", a["on"] as? Bool ?? false)
         case "rename":
-            s.name = (s.name + Int.random(in: 1..<Shikona.count)) % Shikona.count
+            if let t = a["text"] as? String {
+                switch Shikona.encode(t) {
+                case .success(let n): s.name = n
+                case .failure(let p): return ["error": p.message]
+                }
+            } else {
+                s.name = (s.name % Shikona.count + Int.random(in: 1..<Shikona.count)) % Shikona.count
+            }
             resendRank()
+        case "hideName": if let n = (a["key"] as? String).flatMap({ Int($0) }) { s.hidden = (s.hidden ?? []) + [n] }
         case "erase": await erase()
         case "rank": r = await rank((a["board"] as? NSNumber)?.intValue ?? 0)
         case "sharedCreate": r = await shared { try await self.islands.create(name: self.s.name) }
@@ -381,12 +396,16 @@ final class AppModel {
         planNotices()
     }
 
+    /// 画面に出す名前。見えなくしたものは、おまかせの名前に置きかえる
+    private func shown(_ n: Int) -> String { Shikona.name(s.hidden?.contains(n) == true ? n % Shikona.count : n) }
+
     private func rank(_ b: Int) async -> [String: Any] {
+        if Date() < Ranking.opens { return Self.page("notYet") }
         switch await ranking.load(b == 0 ? .alive : .lost, myName: s.name, gold: owns(.goldName)) {
         case .signedOut: return Self.page("signedOut")
         case .failed: return Self.page("failed")
         case .ok(let rows, let me):
-            func j(_ r: Ranking.Row) -> [String: Any] { ["rank": r.rank, "name": r.name, "gold": r.gold, "minutes": r.minutes, "me": r.me] }
+            func j(_ r: Ranking.Row) -> [String: Any] { ["rank": r.rank, "name": shown(r.name), "key": String(r.name), "gold": r.gold, "minutes": r.minutes, "me": r.me] }
             var o: [String: Any] = ["rows": rows.map(j)]
             if let me { o["me"] = j(me) }
             return Self.page("ok").merging(o) { $1 }
@@ -462,7 +481,7 @@ final class AppModel {
                               "saving": shop.saving(k) ?? NSNull()] as [String: Any])
             }),
             "store": shop.state.rawValue, "charm": g.charm, "charmSale": config.charmSale, "decos": decos, "off": s.off, "fx": s.fx, "amb": s.amb,
-            "name": s.name, "sound": s.sound, "haptics": s.haptics, "join": s.join, "notifyStreak": s.notifyStreak, "notifyWeekly": s.notifyWeekly,
+            "name": Shikona.name(s.name), "ownName": s.name >= Shikona.count, "sound": s.sound, "haptics": s.haptics, "join": s.join, "notifyStreak": s.notifyStreak, "notifyWeekly": s.notifyWeekly,
             "seenTitle": s.seenTitle, "seenRules": s.seenRules, "passcode": DeviceClock.hasPasscode, "banner": bannerAllowed,
             "rewardReady": ads.rewardOffered, "breakUntil": (s.breakUntil?.timeIntervalSince1970 ?? 0) * 1000, "lastMinutes": s.lastMinutes,
             "shared": NSNull(),
@@ -475,11 +494,11 @@ final class AppModel {
         let me = islands.uid ?? ""
         func date(_ d: Date) -> String { let v = Day(date: d).value; return "\(v / 10000)年\(v / 100 % 100)月\(v % 100)日" }
         let members = i.members.keys.sorted { ($0 == me ? 0 : 1, $0) < ($1 == me ? 0 : 1, $1) }.map { k -> [String: Any] in
-            ["name": k == me ? s.name : i.members[k]!.name, "me": k == me, "today": i.today(of: k, on: today), "minutes": i.minutes(of: k)]
+            ["name": k == me ? Shikona.name(s.name) : shown(i.members[k]!.name), "me": k == me, "today": i.today(of: k, on: today), "minutes": i.minutes(of: k)]
         }
         var o: [String: Any] = ["code": i.code, "minutes": i.minutes, "goal": SharedIsland.goal, "members": members, "note": s.sharedNote ?? NSNull(), "last": NSNull(), "news": NSNull()]
         if let l = i.last {
-            let j: [String: Any] = ["name": l.name, "cause": l.cause, "minutes": l.minutes, "date": date(l.at)]
+            let j: [String: Any] = ["name": shown(l.name), "cause": l.cause, "minutes": l.minutes, "date": date(l.at)]
             o["last"] = j
             if i.epoch > s.seenEpoch, l.uid != me { o["news"] = j }
         }

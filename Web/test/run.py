@@ -70,12 +70,12 @@ async def main():
     await C('#hb'); ok('損になる「島ぜんぶ」が残る条件', await row('島ぜんぶ') is not None)
     for nm in ('お菓子の島','火山の島'): await buyrow(nm)
     ok('残りが安い人に「島ぜんぶ」を出さない', await row('島ぜんぶ') is None)
-    for nm, key in (('砂漠の島','island.desert'),('隕石','doom.meteor'),('大津波','doom.tsunami'),('号外の滅亡届','extra'),('黒板の画面','blackboard'),('集中の音','sounds'),('金のしこ名','goldname'),('飾りぜんぶ','decorations'),('くわしい記録','details'),('広告なし','noads')):
+    for nm, key in (('砂漠の島','island.desert'),('隕石','doom.meteor'),('大津波','doom.tsunami'),('号外の滅亡届','extra'),('黒板の画面','blackboard'),('集中の音','sounds'),('金の名前','goldname'),('飾りぜんぶ','decorations'),('くわしい記録','details'),('広告なし','noads')):
         await buyrow(nm); ok(nm+' を買った', await J(f"!!G.S.own['{key}']"))
     await buyrow('お守り'); ok('お守り', await row('お守り') == '持っている'); await buyrow('開発者を応援する'); await shot('14shop2'); ok('大津波が使用中', await row('大津波') == '使用中'); await buyrow('隕石'); ok('隕石に切替', await row('隕石') == '使用中'); await C('#shop .x')
     ok('飾りが8つ', await J("G.S.decos.length") == 8); ok('黒板', await J("document.getElementById('app').classList.contains('board')")); await shot('15board')
     await C('#kb'); ok('広告なしでバナーが消える', not await J("document.getElementById('rec').classList.contains('ads')")); await shot('16rec'); await J("document.querySelector('#more .rl2').click()"); ok('書き出し', await J("MS.log.includes('csv')")); await C('#rec .x')
-    await C('#sb'); await J("document.querySelectorAll('#ambd button')[1].click()"); await g.wait_for_timeout(80); ok('雨を選べる', await J("G.S.amb") == 'rain'); await C('#hap'); ok('振動を切れる', not await J("G.S.haptics")); await C('#nmb'); await shot('17sett'); await C('#sett .x')
+    await C('#sb'); await J("document.querySelectorAll('#ambd button')[1].click()"); await g.wait_for_timeout(80); ok('雨を選べる', await J("G.S.amb") == 'rain'); await C('#hap'); ok('振動を切れる', not await J("G.S.haptics")); await C('#nmb'); await g.fill('#bin','恒紳'); await C('#bok'); await g.wait_for_timeout(80); ok('漢字の名前は理由を言って断る', '漢字' in await J("document.querySelector('#ber').textContent") and not await J("document.querySelector('#buy').hidden")); await shot('17name'); await g.fill('#bin','コーシン'); await C('#bok'); await g.wait_for_timeout(120); ok('自分で決めた名前になる', await J("document.querySelector('#nm').textContent") == 'コーシン' and await J("document.querySelector('#buy').hidden")); await shot('17sett'); await C('#sett .x')
     # お守り
     await J("G.home()"); await C('#go'); await J("MS.session.t0-=11000;MS.end('doomed',{cause:'unlocked',live:false,elapsed:5})"); await g.wait_for_timeout(200); ok('お守りが防ぐ', await scr() == 'guard' and await J("G.S.worlds.sakura.minutes") == 900); await shot('18guard'); await C('#gok')
     # 号外

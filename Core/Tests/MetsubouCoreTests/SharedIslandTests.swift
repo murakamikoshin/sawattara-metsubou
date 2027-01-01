@@ -32,6 +32,26 @@ final class SharedIslandTests: XCTestCase {
         XCTAssertTrue(SharedIsland.isCode("48271936"))
         for c in ["4827193", "4827 1936", "４８２７１９３６", "4827193a"] { XCTAssertFalse(SharedIsland.isCode(c), c) }
     }
+    func testNickname() throws {
+        for w in ["こしん", "コーシン", "Koshin01", "ヴヴヴヴヴヴヴヴ", "♪♪♪♪♪♪♪♪", "ぁ", "がぱっょー・!?"] {
+            let n = try Shikona.encode(w).get()
+            XCTAssertEqual(Shikona.name(n), w)
+            for g in [false, true] {
+                let r = try XCTUnwrap(Shikona.decode(Shikona.context(name: n, gold: g)))
+                XCTAssertEqual(r.name, n)
+                XCTAssertEqual(r.gold, g)
+            }
+        }
+        XCTAssertEqual(Shikona.name(try Shikona.encode(" ｺｰｼﾝ！ ").get()), "コーシン!")
+        XCTAssertEqual(Shikona.encode("  "), .failure(.empty))
+        XCTAssertEqual(Shikona.encode("あいうえおかきくけ"), .failure(.tooLong))
+        XCTAssertEqual(Shikona.encode("恒紳"), .failure(.badLetter))
+        XCTAssertEqual(Shikona.encode("シ・ネ"), .failure(.notAllowed))
+        XCTAssertEqual(Shikona.encode("FUCK"), .failure(.notAllowed))
+        XCTAssertNoThrow(try Shikona.encode("たのしね").get())
+        XCTAssertEqual(Set(Shikona.letters).count, Shikona.letters.count)
+        for bad in [Int.max, .min, .min + 1, 0] { _ = Shikona.name(bad); _ = Shikona.decode(bad) }
+    }
     func testShikona() {
         XCTAssertEqual(Shikona.count, 144)
         XCTAssertEqual(Shikona.name(0), "眠い机")
@@ -44,6 +64,5 @@ final class SharedIslandTests: XCTestCase {
             }
         }
         XCTAssertNil(Shikona.decode(0))
-        XCTAssertNil(Shikona.decode(4000))
     }
 }
