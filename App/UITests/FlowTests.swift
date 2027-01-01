@@ -4,6 +4,8 @@ import XCTest
 final class FlowTests: XCTestCase {
     private let app = XCUIApplication(), board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
+    private var stage = ""
+
     override func setUp() { continueAfterFailure = false }
 
     func testFlow() {
@@ -31,7 +33,7 @@ final class FlowTests: XCTestCase {
     }
 
     private func button(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", n)).firstMatch }
-    private func need(_ n: String, _ t: TimeInterval = 60) { if !button(n).waitForExistence(timeout: t) { shot("missing"); print(app.debugDescription); XCTFail("ボタンが出ない: \(n)") } }
+    private func need(_ n: String, _ t: TimeInterval = 60) { if !button(n).waitForExistence(timeout: t) { let b = app.buttons.allElementsBoundByIndex.filter(\.isHittable).prefix(8).map(\.label).joined(separator: " / "); shot("missing"); XCTFail("ボタンが出ない: \(n) 段階=\(stage) 出ているもの=\(b)") } }
     private func tap(_ n: String) { need(n); button(n).tap() }
     private func alive() { XCTAssertEqual(app.state, .runningForeground, "落ちた") }
     private func allow() {
@@ -47,5 +49,5 @@ final class FlowTests: XCTestCase {
         tap("スマホを置いて集中"); if button("わかった").waitForExistence(timeout: 5) { button("わかった").tap() }
         sleep(4); allow(); sleep(13); alive(); shot("timer")
     }
-    private func shot(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+    private func shot(_ n: String) { stage = n; let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
 }

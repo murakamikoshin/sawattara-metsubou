@@ -18,6 +18,9 @@ jobs:
           brew install xcodegen >/dev/null; xcodegen generate
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+          # Face ID を登録した端末のつもりにする(多くの実機と同じ。離脱の判定が変わる)
+          xcrun simctl spawn "$id" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+          xcrun simctl spawn "$id" notifyutil -p com.apple.BiometricKit.enrollmentChanged
           set +e
           xcodebuild test -project Metsubou.xcodeproj -scheme Flow -destination "id=$id" -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/r.xcresult" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/t.log" 2>&1; r=$?
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/r.xcresult" --output-path "$RUNNER_TEMP/shots"
@@ -31,4 +34,4 @@ jobs:
           cp manifest.json *.png *.txt *.ips "$RUNNER_TEMP/out/" 2>/dev/null || true; tail -c 400000 t.log > "$RUNNER_TEMP/out/t.log"
           cd "$RUNNER_TEMP/out" && git init -q -b shots && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "通しテストの写真"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots-flow
