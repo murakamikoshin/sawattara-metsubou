@@ -20,7 +20,7 @@ enum Notices {
         guard on else { return }
         var c = DateComponents()
         c.timeZone = TimeZone(identifier: "Asia/Tokyo")
-        c.weekday = 2
+        c.weekday = 7
         c.hour = 8
         add("weekly", title: "今週の番付が始まりました", body: "先週の順位は消えました。いちばん上はまだ空いています。", trigger: UNCalendarNotificationTrigger(dateMatching: c, repeats: true))
     }

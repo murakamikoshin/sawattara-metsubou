@@ -58,10 +58,10 @@ public struct Day: Hashable, Comparable, Codable, Sendable {
     public func adding(_ n: Int) -> Day { Day(date: Self.calendar.date(byAdding: .day, value: n, to: date)!) }
     public static func < (a: Day, b: Day) -> Bool { a.value < b.value }
 
-    /// その日を含む週の月曜
-    public var monday: Day {
+    /// その日を含む番付の週の初日。番付は土曜0時に切りかわる
+    public var boardWeek: Day {
         let w = Self.calendar.component(.weekday, from: date) // 日=1
-        return adding(-((w + 5) % 7))
+        return adding(-(w % 7))
     }
 }
 

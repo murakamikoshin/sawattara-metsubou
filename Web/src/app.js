@@ -216,13 +216,13 @@ function more(){const M=$('more'),p=el('p','note');M.replaceChildren();p.append(
 const KAKU=['横綱','大関','関脇','小結','前頭','前頭']; let board=0,rk=0;
 $('rb').onclick=()=>rank(0);$('t0').onclick=()=>rank(0);$('t1').onclick=()=>rank(1);
 async function rank(k){board=k;const me=++rk;paintRank({status:'loading',rows:[]});const r=await call('rank',{board:k});if(me==rk&&sheet=='rank')paintRank(r)}
-const RS={notYet:'最初の番付は、1月4日（月）の0時に始まります。それまでは、だれの名前も載りません。始まったあとにアプリを開くと、続いた時間が載ります。',loading:'番付を読み込んでいます。',signedOut:'番付を見るには、iPhoneの「設定」でGame Centerにサインインしてください。タイマーはサインインなしで使えます。',failed:'いま番付を読み込めません。通信を確かめて、もう一度開いてください。'};
+const RS={notYet:'最初の番付は、1月2日（土）の0時に始まります。それまでは、だれの名前も載りません。始まったあとにアプリを開くと、続いた時間が載ります。',loading:'番付を読み込んでいます。',signedOut:'番付を見るには、iPhoneの「設定」でGame Centerにサインインしてください。タイマーはサインインなしで使えます。',failed:'いま番付を読み込めません。通信を確かめて、もう一度開いてください。'};
 function paintRank(r){$('t0').setAttribute('aria-selected',!board);$('t1').setAttribute('aria-selected',!!board);const ok=r.status=='ok',rows=ok?r.rows:[];$('rs').hidden=ok&&rows.length>0;$('rs').textContent=RS[r.status]??(board?'今週はまだ、だれも滅亡していません。':'まだだれも載っていません。1回集中すると載ります。');$('rl').hidden=!rows.length;
   $('rl').replaceChildren(...rows.slice(0,6).map((a,i)=>{const li=el('li'),t=el('span','t',a.minutes>=60?num(Math.floor(a.minutes/60)):a.minutes),nm=el('span','n m'+(a.gold?' gold':''),shikona(a.name));nm.onclick=()=>hideName(a);li.style.setProperty('--z',[46,38,32,28,25,22][i]+'px');t.append(el('small','',a.minutes>=60?'時間':'分'));li.append(el('span','k',KAKU[i]),nm,t);return li}));
   $('rl').style.gridTemplateColumns=['1.75fr','1.4fr','1.15fr','1fr','.9fr','.8fr'].slice(0,Math.max(1,rows.length)).join(' ');
   $('rl2').replaceChildren(...rows.slice(6).map(a=>{const li=el('li',a.me?'me':'');li.append(el('span','',`${a.rank}`),el('span',a.gold?'gold':'',shikona(a.name)),el('span','',dur(a.minutes)));li.onclick=()=>hideName(a);return li}));
   const wait=r.status=='notYet',m=ok&&r.me||((ok||wait)&&{rank:0,minutes:board?0:S.alive});$('me').hidden=!m;if(m){$('mer').textContent=m.rank?`${num(m.rank)}位`:wait?'開始前':'まだ載っていません';$('men').textContent=shikona(S.name);$('men').className=has('goldname')?'gold':'';$('met').textContent=m.minutes?dur(m.minutes):''}
-  $('rn').textContent=(board?'月曜0時から数えて、1回で失った時間が長い順。':'滅亡せずに続いた時間が長い順。1週間集中しないと外れます。')+(S.join?'':'設定で「全国番付に載る」が切になっているので、あなたは載りません。');open('rank',()=>{})}
+  $('rn').textContent=(board?'土曜0時から数えて、1回で失った時間が長い順。':'滅亡せずに続いた時間が長い順。1週間集中しないと外れます。')+(S.join?'':'設定で「全国番付に載る」が切になっているので、あなたは載りません。');open('rank',()=>{})}
 
 // ---- 触る
 let px=null,py=0,mv=0; const C=$('c');

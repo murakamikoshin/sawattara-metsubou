@@ -144,7 +144,7 @@ final class AppModel {
 
     /// 週が変わって最初に開いたとき、生存中の分数を送り直す
     private func renewRank() {
-        let w = Day(date: Date()).monday
+        let w = Day(date: Date()).boardWeek
         guard s.join, s.rankWeek != w.value, s.game.alive > 0, s.game.studied(last: 7, endingAt: Day(date: Date())) > 0 else { return }
         s.rankWeek = w.value
         save()

@@ -1,8 +1,11 @@
 # GitHub Actions(Xcode 26 の macOS ランナー)でビルドして TestFlight へ送る。
-# 手動実行(Actions タブ → TestFlight → Run workflow)。ビルドは1本ずつ(証明書が増えるため)。
+# testflight ブランチへの push か、手動実行(Actions タブ → TestFlight → Run workflow)。ビルドは1本ずつ(証明書が増えるため)。
 # 必要な Secrets: ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8_BASE64(App Store Connect API キー)
 name: TestFlight
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [testflight]
 jobs:
   build:
     runs-on: macos-26

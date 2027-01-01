@@ -97,8 +97,8 @@ await step("gamecenter", async () => {
   let gc = (await get(`/v1/apps/${app.id}/gameCenterDetail`).catch(() => null))?.data;
   gc ||= await attempt("Game Centerを使う", async () => (await post("/v1/gameCenterDetails", "gameCenterDetails", {}, { app: one("apps", app.id) })).data);
   if (!gc) return;
-  // 次の月曜0時(日本時間) = 日曜15時(UTC)
-  const t = new Date(); t.setUTCHours(15, 0, 0, 0); while (t.getUTCDay() !== 0 || t < new Date(Date.now() + 3600e3)) t.setUTCDate(t.getUTCDate() + 1);
+  // 次の土曜0時(日本時間) = 金曜15時(UTC)
+  const t = new Date(); t.setUTCHours(15, 0, 0, 0); while (t.getUTCDay() !== 5 || t < new Date(Date.now() + 3600e3)) t.setUTCDate(t.getUTCDate() + 1);
   const start = t.toISOString().replace(".000", "");
   const have = (await get(`/v1/gameCenterDetails/${gc.id}/gameCenterLeaderboards?limit=50`)).data;
   for (const b of [{ id: "metsubou.alive", ref: "Alive (weekly)", type: "MOST_RECENT_SCORE", ja: "生存中" }, { id: "metsubou.lost", ref: "Lost (weekly)", type: "BEST_SCORE", ja: "今週の滅亡" }]) {

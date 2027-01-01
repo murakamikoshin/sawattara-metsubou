@@ -6,9 +6,10 @@ final class GameStateTests: XCTestCase {
 
     func testDays() {
         XCTAssertEqual(d.adding(1), Day(20270101))
-        XCTAssertEqual(d.monday, Day(20261228)) // 2026-12-31 は木曜
-        XCTAssertEqual(Day(20261228).monday, Day(20261228))
-        XCTAssertEqual(Day(20270103).monday, Day(20261228)) // 日曜は前の月曜の週
+        XCTAssertEqual(d.boardWeek, Day(20261226)) // 2026-12-31 は木曜
+        XCTAssertEqual(Day(20270102).boardWeek, Day(20270102))
+        XCTAssertEqual(Day(20270103).boardWeek, Day(20270102)) // 日曜は前の日の土曜から
+        XCTAssertEqual(Day(20270101).boardWeek, Day(20261226))
         XCTAssertEqual(Day(date: Date(timeIntervalSince1970: 1_798_729_200)), Day(20270101)) // 日本の0時で変わる
         XCTAssertEqual(Day(date: Date(timeIntervalSince1970: 1_798_729_199)), d)
     }
