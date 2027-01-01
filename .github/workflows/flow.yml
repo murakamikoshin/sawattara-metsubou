@@ -21,9 +21,10 @@ jobs:
           # Face ID を登録した端末のつもりにする(多くの実機と同じ。離脱の判定が変わる)
           xcrun simctl spawn "$id" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
           xcrun simctl spawn "$id" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+          mkdir -p "$RUNNER_TEMP/shots"
+          (n=100; while true; do sleep 12; n=$((n+1)); xcrun simctl io "$id" screenshot "$RUNNER_TEMP/shots/s$n.png" >/dev/null 2>&1; sips -Z 700 "$RUNNER_TEMP/shots/s$n.png" >/dev/null 2>&1; done) &
           set +e
           xcodebuild test -project Metsubou.xcodeproj -scheme Flow -destination "id=$id" -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/r.xcresult" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/t.log" 2>&1; r=$?
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/r.xcresult" --output-path "$RUNNER_TEMP/shots"
           grep -E "error: |crashed|Test Case.*(passed|failed)" "$RUNNER_TEMP/t.log" | sort -u | head -9 | cut -c1-300 | sed 's/^/::notice::/'
           cp "$RUNNER_TEMP/t.log" "$RUNNER_TEMP/shots/"; find ~/Library/Logs/DiagnosticReports -name "Metsubou*" -exec cp {} "$RUNNER_TEMP/shots/" \;
           exit $r
@@ -31,7 +32,7 @@ jobs:
         if: always()
         run: |
           mkdir "$RUNNER_TEMP/out"; cd "$RUNNER_TEMP/shots"; ls -la | head -60
-          cp manifest.json *.png *.txt *.ips "$RUNNER_TEMP/out/" 2>/dev/null || true; tail -c 400000 t.log > "$RUNNER_TEMP/out/t.log"
+          cp *.png *.txt *.ips "$RUNNER_TEMP/out/" 2>/dev/null || true; tail -c 400000 t.log > "$RUNNER_TEMP/out/t.log"
           cd "$RUNNER_TEMP/out" && git init -q -b shots && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "通しテストの写真"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots:shots-flow

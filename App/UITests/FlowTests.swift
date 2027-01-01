@@ -49,5 +49,6 @@ final class FlowTests: XCTestCase {
         tap("スマホを置いて集中"); if button("わかった").waitForExistence(timeout: 5) { button("わかった").tap() }
         sleep(4); allow(); sleep(13); alive(); shot("timer")
     }
-    private func shot(_ n: String) { stage = n; let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+    /// 写真はテストの外(flow.yml)から撮る。ここで撮ると、遅いランナーで時間切れになりテストごと止まる
+    private func shot(_ n: String) { stage = n }
 }
