@@ -40,6 +40,16 @@ async function inspect() {
   }
 }
 if (req.inspect) { await inspect(); process.exit(0); }
+// {"cancel": true} 審査待ち・審査中の提出を取り下げる。もう通っていたら何もしない
+if (req.cancel) {
+  await report();
+  const live = (await get(`/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES&limit=5`)).data;
+  if (!live.length) { console.log("::error::取り下げられる提出がない"); process.exit(1); }
+  for (const s of live) await patch(`/v1/reviewSubmissions/${s.id}`, "reviewSubmissions", s.id, { canceled: true });
+  console.log("取り下げた"); await sleep(20000); await report();
+  console.log("::notice::" + (await theApp()).versions.map(v => `版 ${v.attributes.versionString} ${v.attributes.appStoreState}`).join(" / ") + " 課金 " + [...new Set((await iaps()).map(x => x.attributes.state))].join(","));
+  process.exit(0);
+}
 if (!req.build) { await report(); process.exit(0); }
 if (!version) { console.log(`直せる版がない: ${versions.map(v => v.attributes.appStoreState)}`); await report(); process.exit(1); }
 let build;
