@@ -40,6 +40,19 @@ async function inspect() {
   }
 }
 if (req.inspect) { await inspect(); process.exit(0); }
+// {"boards": ["2026-12-27T15:00:00Z", ...]} 番付の開始日時を変える。先に書いたものから試し、通ったところで止める
+if (req.boards) {
+  const gc = (await get(`/v1/apps/${app.id}/gameCenterDetail`)).data, out = [];
+  for (const b of (await get(`/v1/gameCenterDetails/${gc.id}/gameCenterLeaderboards?limit=50`)).data) {
+    for (const at of req.boards) {
+      try { await patch(`/v1/gameCenterLeaderboards/${b.id}`, "gameCenterLeaderboards", b.id, { recurrenceStartDate: at, recurrenceDuration: "PT168H", recurrenceRule: "FREQ=DAILY;INTERVAL=7" }); break; }
+      catch (e) { console.log(`::notice::${b.attributes.vendorIdentifier} ${at} は不可: ${e.message.slice(0, 300)}`); }
+    }
+    const a = (await get(`/v1/gameCenterLeaderboards/${b.id}`)).data.attributes;
+    console.log(`::notice::${a.vendorIdentifier} 開始=${a.recurrenceStartDate} 期間=${a.recurrenceDuration} くり返し=${a.recurrenceRule}`);
+  }
+  process.exit(0);
+}
 // {"cancel": true} 審査待ち・審査中の提出を取り下げる。もう通っていたら何もしない
 if (req.cancel) {
   await report();
