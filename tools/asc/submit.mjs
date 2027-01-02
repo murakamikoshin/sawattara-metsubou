@@ -17,6 +17,8 @@ async function report() {
   for (const b of await builds()) console.log(`ビルド ${b.attributes.version} ${b.attributes.processingState} 暗号の申告=${b.attributes.usesNonExemptEncryption}`);
   const n = {}; for (const p of await iaps()) (n[p.attributes.state] ||= []).push(p.attributes.productId.replace("com.koshin.metsubou.", ""));
   for (const [s, l] of Object.entries(n)) console.log(`課金 ${s} ${l.length}個: ${l.join(" ")}`);
+  const vs = (await theApp()).versions[0], vb = (await get(`/v1/appStoreVersions/${vs.id}/build`).catch(() => null))?.data;
+  console.log(`::notice::版=${vs.attributes.appStoreState} 配信=${vs.attributes.releaseType} ビルド=${vb?.attributes.version ?? "なし"} 課金=${Object.entries(n).map(([s, l]) => s + l.length)}`);
   const img = {}, count = a => { const k = a.assetDeliveryState.state + " " + (a.assetDeliveryState.errors || []).map(e => e.code); img[k] = (img[k] || 0) + 1; };
   for (const p of await iaps()) { const r = await get(`/v2/inAppPurchases/${p.id}/appStoreReviewScreenshot`).catch(() => null); if (r?.data) count(r.data.attributes); }
   console.log("課金の画像", JSON.stringify(img));
