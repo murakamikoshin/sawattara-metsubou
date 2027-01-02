@@ -83,8 +83,9 @@ if (!req.submit) process.exit(0);
 // 最初の版の課金は、版と同じ提出に入れる。入れたものを外すと課金が宙に浮くことがあるので、全部そろってから入れる
 const products = await iaps(), drafts = [];
 for (const p of products) {
-  const v = (await get(`/v2/inAppPurchases/${p.id}/versions?limit=10`)).data.find(x => ["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"].includes(x.attributes.state));
+  const v = (await get(`/v2/inAppPurchases/${p.id}/versions?limit=10`)).data.sort((a, b) => b.attributes.version - a.attributes.version)[0]; // 取り下げたあとは状態の名前が変わるので、提出できるかは商品の状態で決める
   if (p.attributes.state !== "READY_TO_SUBMIT" || !v) throw new Error(`${p.attributes.productId} が出せる状態でない: ${p.attributes.state} / ${v?.attributes.state}`);
+  if (!drafts.length) console.log(`::notice::課金の版の状態 ${v.attributes.version} ${v.attributes.state}`);
   drafts.push({ name: p.attributes.productId, id: v.id, state: v.attributes.state });
 }
 if (drafts.length !== 17) throw new Error(`課金が17個でなく${drafts.length}個`);
@@ -101,4 +102,4 @@ await add("版", "appStoreVersion", "appStoreVersions", version.id);
 if (!bad) for (const d of drafts) await add(d.name, "inAppPurchaseVersion", "inAppPurchaseVersions", d.id);
 if (bad) { console.log("提出はしていない"); await report(); process.exit(1); }
 await patch(`/v1/reviewSubmissions/${sub.id}`, "reviewSubmissions", sub.id, { submitted: true });
-console.log("審査に出した"); await sleep(5000); await report();
+console.log("::notice::審査に出した"); await sleep(5000); await report();
