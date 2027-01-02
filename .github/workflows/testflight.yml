@@ -45,13 +45,12 @@ jobs:
         run: |
           app="$RUNNER_TEMP/app.xcarchive/Products/Applications/Metsubou.app"; bad=0
           test -f "$app/dist/index.html" || { echo "::error::画面のデータが入っていない"; bad=1; }
-          ls "$app/PlugIns" | grep -q appex || { echo "::error::ウィジェットが入っていない"; bad=1; }
           # 値は出さず、入っているかだけを見る。広告のアプリIDが空だと、広告の準備をした瞬間に落ちる
           for k in GADApplicationIdentifier FirebaseAPIKey FirebaseProjectID; do
             v=$(/usr/libexec/PlistBuddy -c "Print :$k" "$app/Info.plist" 2>/dev/null || true)
             case "$v" in ""|*'$('*) echo "::error::$k が入っていない"; bad=1;; *) echo "$k OK";; esac
           done
-          for f in "$app" "$app"/PlugIns/*.appex; do
+          for f in "$app"; do
             n=$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$f/Info.plist" | tr -dc 0-9); [ "$n" = 1 ] || { echo "::error::iPhone専用になっていない: $n"; bad=1; }
           done
           exit $bad

@@ -2,6 +2,7 @@ import MetsubouCore
 import Observation
 import StoreKit
 import UIKit
+import UserNotifications
 
 /// アプリの中心。数字と規則はここと Core が持ち、画面(Web)には写しだけを渡す。
 @MainActor
@@ -27,18 +28,22 @@ final class AppModel {
     private(set) var adsStarted = false
 
     init() {
-        s.game.charm = CharmBox.count
+        s.game.charm = CharmBox.charm.count
         session.onResult = { [weak self] in self?.finished($0) }
         session.onResume = { [weak self] in self?.tellSession() }
         session.onLeft = { [weak self] f in
             self?.ambient.stop()
-            LiveTimer.endAll()
             var t = "育てていた島", solo = true
             if case .shared = f.target { t = "共同の島"; solo = false }
-            Notices.now("doomed", title: f.charmed && solo ? "お守りが身代わりになりました" : "\(t)が滅亡しました", body: "集中の途中で、ほかのアプリを開いたためです。")
+            Notices.now("doomed", title: f.charmed && solo ? "お守りが身代わりになりました" : "\(t)が滅亡しました", body: "集中の途中で、アプリから離れたためです。")
         }
+        session.onCancelled = { [weak self] in self?.ambient.stop(); self?.emit?(["type": "cancelled"]) }
+        session.onDark = { [weak self] in self?.emit?(["type": "dark", "on": $0]) }
+        UNUserNotificationCenter.current().delegate = NoticeSound.shared
         shop.onChange = { [weak self] in self?.push() }
         shop.onCharm = { [weak self] in self?.addCharm() }
+        // 1回の応援で1ポイント。集めた数が見えるだけで、何かと交換はできない
+        shop.onCheer = { CharmBox.cheer.set(CharmBox.cheer.count + 1) }
         ads.onChange = { [weak self] in self?.adsStarted = self?.ads.started ?? false; self?.push() }
         ranking.onSignIn = { [weak self] in self?.renewRank() }
         // アプリが終わっている間に決まった結果は、session の初期化で出ている
@@ -76,7 +81,6 @@ final class AppModel {
 
     private func finished(_ r: SessionController.Result) {
         ambient.stop()
-        LiveTimer.endAll()
         let f = r.session, day = Day(date: Date())
         var target = "south", o: Outcome?
         if case .solo(let w) = f.target { target = w.rawValue } else { target = "co" }
@@ -89,7 +93,7 @@ final class AppModel {
         }
         session.dismissResult()
         guard var o else { return }
-        CharmBox.set(s.game.charm)
+        CharmBox.charm.set(s.game.charm)
         if case .shared(let code) = f.target, o.kind != .void {
             let before = s.shared?.minutes ?? 0
             o.before = before
@@ -116,6 +120,7 @@ final class AppModel {
 
         var e: [String: Any] = ["type": "result", "kind": o.kind.rawValue, "target": target, "minutes": f.minutes, "elapsed": r.elapsed / 60,
                                 "before": o.before, "after": o.after, "finished": o.finishedIsland, "live": r.live]
+        if f.cutByCall == true { e["call"] = true }
         if let cause { e["cause"] = cause.rawValue }
         if let p = r.point { e["x"] = p.x; e["y"] = p.y }
         if webReady, let emit { e["state"] = snapshot(); emit(e) } else { pendingResult = e }
@@ -263,7 +268,7 @@ final class AppModel {
             if t == "co" { s.onShared = s.shared != nil } else if let w = World(rawValue: t), s.game.canPlay(w, owned: shop.owned) { s.game.current = w; s.onShared = false }
         case "startOver": if let w = World(rawValue: a["world"] as? String ?? "") { s.game.startOver(w) }
         case "start": r = await begin(minutes: (a["minutes"] as? NSNumber)?.intValue ?? 25)
-        case "cancel": session.cancelCountdown(); ambient.stop(); LiveTimer.endAll()
+        case "cancel": session.cancelCountdown(); ambient.stop()
         case "touch": session.touched(at: CGPoint(x: (a["x"] as? NSNumber)?.doubleValue ?? 0, y: (a["y"] as? NSNumber)?.doubleValue ?? 0))
         case "leaveDone": await leaveDone(a)
         case "gift": r = await gift()
@@ -321,8 +326,7 @@ final class AppModel {
         Notices.planBreak(until: nil)
         save()
         await session.start(minutes: m, target: target, charmed: s.game.charm > 0)
-        guard let f = session.session else { return ["ok": false] }
-        LiveTimer.start(minutes: m, island: islandName, from: f.startDate)
+        guard session.session != nil else { return ["ok": false] }
         playAmbient()
         planNotices()
         return ["ok": true, "session": sessionJSON() ?? [:]]
@@ -378,7 +382,7 @@ final class AppModel {
 
     private func addCharm() {
         s.game.charm += 1
-        CharmBox.set(s.game.charm)
+        CharmBox.charm.set(s.game.charm)
         save()
     }
 
@@ -436,7 +440,8 @@ final class AppModel {
         var n = Saved()
         n.seenTitle = true
         s = n
-        CharmBox.set(0)
+        CharmBox.charm.set(0)
+        CharmBox.cheer.set(0)
         JudgeLog.shared.clear()
         Notices.clearAll()
         planNotices()
@@ -446,17 +451,6 @@ final class AppModel {
 
     private func owns(_ g: Goods) -> Bool { shop.owned.has(g) }
     private var bannerAllowed: Bool { Ads.bannerUnit != nil && s.ads.bannerAllowed(completions: s.game.completions, noAds: owns(.noAds), config: config.ads) }
-    private var islandName: String {
-        if s.onShared { return "共同の島" }
-        switch s.game.current {
-        case .south: return "南の島"
-        case .snow: return "雪の島"
-        case .sakura: return "桜の島"
-        case .candy: return "お菓子の島"
-        case .volcano: return "火山の島"
-        case .desert: return "砂漠の島"
-        }
-    }
 
     private func save() { s.write() }
     func push() { emit?(["type": "state", "state": snapshot()]) }
@@ -480,9 +474,9 @@ final class AppModel {
                 (k.rawValue, ["price": p.displayPrice, "show": k.contents.isEmpty || shop.owned.offersBundle(k, price: shop.price),
                               "saving": shop.saving(k) ?? NSNull()] as [String: Any])
             }),
-            "store": shop.state.rawValue, "charm": g.charm, "charmSale": config.charmSale, "decos": decos, "off": s.off, "fx": s.fx, "amb": s.amb,
+            "store": shop.state.rawValue, "charm": g.charm, "cheer": CharmBox.cheer.count, "charmSale": config.charmSale, "decos": decos, "off": s.off, "fx": s.fx, "amb": s.amb,
             "name": Shikona.name(s.name), "ownName": s.name >= Shikona.count, "sound": s.sound, "haptics": s.haptics, "join": s.join, "notifyStreak": s.notifyStreak, "notifyWeekly": s.notifyWeekly,
-            "seenTitle": s.seenTitle, "seenRules": s.seenRules, "passcode": DeviceClock.hasPasscode, "banner": bannerAllowed,
+            "seenTitle": s.seenTitle, "seenRules": s.seenRules, "banner": bannerAllowed,
             "rewardReady": ads.rewardOffered, "breakUntil": (s.breakUntil?.timeIntervalSince1970 ?? 0) * 1000, "lastMinutes": s.lastMinutes,
             "shared": NSNull(),
         ]

@@ -11,9 +11,9 @@
  {"id":"extra","type":"NON_CONSUMABLE","yen":"200","name":"号外の滅亡届","text":"滅亡届が新聞の号外のデザインになります"},
  {"id":"blackboard","type":"NON_CONSUMABLE","yen":"300","name":"黒板の画面","text":"白い紙の画面を、黒板のデザインに変えます"},
  {"id":"sounds","type":"NON_CONSUMABLE","yen":"300","name":"集中の音","text":"集中しているあいだ、雨・波・焚き火の音を流せます"},
- {"id":"goldname","type":"NON_CONSUMABLE","yen":"300","name":"金の名前","text":"番付と設定で、自分の名前が金色になります"},
+ {"id":"goldname","type":"NON_CONSUMABLE","yen":"300","name":"金の名前","text":"ランキングと設定で、自分の名前が金色になります"},
  {"id":"decorations","type":"NON_CONSUMABLE","yen":"300","name":"飾りぜんぶ","text":"島に置ける飾り8種類が、全部そろいます"},
  {"id":"details","type":"NON_CONSUMABLE","yen":"300","name":"くわしい記録","text":"月と年の合計と、記録の書き出しが使えます"},
  {"id":"charm","type":"CONSUMABLE","yen":"250","name":"お守り","text":"次の滅亡を1回だけ防ぎます。使うとなくなります"},
- {"id":"tip","type":"CONSUMABLE","yen":"300","name":"開発者を応援する","text":"応援のための商品です。機能は増えません"}
+ {"id":"tip","type":"CONSUMABLE","yen":"300","name":"作者を応援する","text":"応援ポイントが1つもらえます。機能は増えません"}
 ]

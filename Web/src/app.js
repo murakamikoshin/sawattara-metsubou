@@ -6,7 +6,7 @@ const $=i=>document.getElementById(i), wait=s=>new Promise(r=>setTimeout(r,s*100
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const ORDER=['south','snow','sakura','candy','volcano','desert'];
 const DECO={duck:'大きなアヒル',parasol:'浜辺のパラソル',snowman:'雪だるま',moai:'石の顔',balloon:'気球',whale:'くじら',ufo:'円盤',rainbow:'虹',flag:'紅白ののぼり旗'}, DK=Object.keys(DECO).filter(k=>k!='flag');
-const CAUSE={touched:'画面に触ったため',leftApp:'ほかのアプリを開いたため',unlocked:'ロックを解除したため',relaunched:'アプリを閉じたため'};
+const CAUSE={touched:'画面に触ったため',leftApp:'アプリから離れたため',unlocked:'ロックを解除したため',relaunched:'アプリを閉じたため'};
 
 // S は Swift から届く状態。ここでは書き換えない。画面だけの状態は U に置く
 let S=null; const U={scr:'',min:25,viewing:'south'};
@@ -36,6 +36,8 @@ const act=async(n,a)=>{const r=await call(n,a);if(r?.state)sync(r.state);return 
 on(e=>{if(e.state)sync(e.state);
   if(e.type=='result')result(e);
   if(e.type=='session')resync(e.session??e);
+  if(e.type=='dark')dark(e.on);
+  if(e.type=='cancelled'){dark(false);run++;sess=null;home();toast('数える前にアプリから離れたので、始めるのをやめました。')}
   if(e.type=='foreground'&&U.scr=='home')news();
   if(e.type=='join'){if(U.scr=='home'||U.scr=='title'){if(U.scr=='title')home();joinWith(e.code)}}});
 
@@ -82,13 +84,15 @@ $('mi').onblur=()=>{if($('mw').hidden)return;const v=parseInt($('mi').value,10);
 let run=0, sess=null, starting=false;
 $('go').onclick=async()=>{if(starting)return;const t=target();
   if(resting(t)){if(await ask({title:'もう一度育てる',text:`${STAGES[t].name}を無人島から育て直します。完成した姿は「島」でいつでも見られます。`,ok:'無人島から始める'})){await act('startOver',{world:t});home()}return}
-  if(!S.seenRules){$('rnp').hidden=S.passcode;show('rules');W.mood('night');return}
+  if(!S.seenRules){show('rules');W.mood('night');return}
   begin()};
 $('rok').onclick=async()=>{await act('seenRules');begin()}; $('rno').onclick=()=>home();
 async function begin(){if(starting)return;starting=true;try{const r=await act('start',{minutes:U.min});if(!r.ok){home();toast(r.error||'始められませんでした。もう一度お試しください。');return}resync(r.session)}finally{starting=false}}
 function resync(s){sess={...s,at:performance.now()};const me=++run;stage(s.target);if(s.startIn>0)place(me);else timer(me)}
+// 伏せて画面が消えている間は、描くのを休む
+const dark=b=>b?W.stop():W.run();
 const left=()=>{const e=(performance.now()-sess.at)/1000;return{startIn:sess.startIn-e,remain:Math.min(sess.minutes*60,sess.remain-e)}};
-function place(me){show('place');$('pnp').hidden=S.passcode;W.mood('night');W.view('timer');W.spin(.02);let shown=-1;const f=()=>{if(run!=me)return;const n=Math.ceil(left().startIn);if(n<=0)return timer(me);if(n!=shown){shown=n;$('cd').textContent='零一二三四五六七八九十'[n]??n;tick()}setTimeout(f,80)};f()}
+function place(me){show('place');W.mood('night');W.view('timer');W.spin(.02);let shown=-1;const f=()=>{if(run!=me)return;const n=Math.ceil(left().startIn);if(n<=0)return timer(me);if(n!=shown){shown=n;$('cd').textContent='零一二三四五六七八九十'[n]??n;tick()}setTimeout(f,80)};f()}
 $('cancel').onclick=async()=>{run++;sess=null;await act('cancel');home()};
 function timer(me){show('timer');W.mood('night');W.view('timer');W.spin(.02);const t=sess.target,m0=mins(t),m1=Math.min(goal(t),m0+sess.minutes),q=left();$('tinfo').textContent=`${dur(sess.minutes)}の集中。${STAGES[t].name}が育っています`;
   const done=1-q.remain/(sess.minutes*60);W.jump(toH(m0+(m1-m0)*Math.max(0,done),t));W.grow(toH(m1,t),Math.max(.1,q.remain));
@@ -96,8 +100,8 @@ function timer(me){show('timer');W.mood('night');W.view('timer');W.spin(.02);con
   const f=()=>{if(run!=me)return;const r=Math.max(0,Math.ceil(left().remain)),m=Math.floor(r/60);$('left').textContent=(m>=60?Math.floor(m/60)+':'+String(m%60).padStart(2,'0'):m)+':'+String(r%60).padStart(2,'0');setTimeout(f,200)};f()}
 
 // ---- 結果
-function result(e){run++;sess=null;W.fps(0);
-  if(e.kind=='void'){home();toast('端末が再起動したため、この回は数えません。島はそのままです。');return}
+function result(e){dark(false);run++;sess=null;W.fps(0);
+  if(e.kind=='void'){home();toast(e.call?'1分たつ前に電話に出たので、この回は数えません。島はそのままです。':'端末が再起動したため、この回は数えません。島はそのままです。');return}
   if(e.kind=='completed')return finish(e);
   const t=e.target,at=e.before+e.elapsed;
   if(!e.live){stage(t);W.jump(toH(at,t))}
@@ -107,7 +111,7 @@ let fin=null;
 function finish(e){const t=e.target,from=toH(e.before,t),to=toH(e.after,t);fin={...e,watched:false};stage(t);
   show('done');W.mood(e.finished?'night':'morning');W.view('done');W.spin(.06);W.jump(from);decoOn();const sm=$('sumi');sm.classList.remove('go');void sm.offsetWidth;sm.classList.add('go');sm.textContent=e.finished?'祝':'済';buzz('done');
   const nx=ORDER.find(o=>o!=t&&S.worlds[o].open&&!resting(o));
-  $('dh').textContent=e.finished?`${STAGES[t].name}、完成`:`${dur(e.minutes)}、集中しました`;$('dp').textContent=dur(S.today);$('dt2').textContent=e.finished?'この島は':'人口';
+  $('dh').textContent=e.finished?`${STAGES[t].name}、完成`:`${dur(e.minutes)}、集中しました`;$('dcall').hidden=!e.call;$('dp').textContent=dur(S.today);$('dt2').textContent=e.finished?'この島は':'人口';
   gift();$('again').textContent=e.finished&&nx&&t!='co'?'次の島へ':'次の時間を決める';$('dshare').hidden=!e.finished;$('rest').hidden=!!e.finished;
   $('again').onclick=()=>leave(false,e.finished&&nx&&t!='co'?nx:null);$('rest').onclick=()=>leave(true,null);
   if(e.finished)setTimeout(()=>{if(U.scr=='done'){W.fest(14);W.launch();fin.pic=null}},2600);
@@ -147,10 +151,11 @@ function decoList(){$('dl').replaceChildren(...[...DK,...(S.decos.includes('flag
 
 // ---- 共同の島
 $('mlt').onclick=()=>{multi();if(S.shared)act('sharedRefresh')};
-function multi(){const c=S.shared;$('mnone').hidden=!!c;$('mhave').hidden=!c;if(c){$('ccode').textContent=c.code.replace(/(\d{4})(\d{4})/,'$1 $2');$('ch').textContent=dur(c.minutes);$('cnum').textContent=`${c.members.length}人`;
-    $('mt').replaceChildren(...c.members.map(m=>{const r=el('tr');r.append(el('td','',shikona(m.name)+(m.me?'（あなた）':'')),el('td','',hm(m.today)),el('td','',hm(m.minutes)));return r}));
-    $('cl').hidden=!c.last;if(c.last)$('cl').textContent=`前回の滅亡　${c.last.date}　${shikona(c.last.name)}が${CAUSE[c.last.cause]??CAUSE.touched}（${dur(c.last.minutes)}）`;
-    $('cs').hidden=!c.note;$('cs').textContent=c.note||'';$('minv').hidden=c.members.length>=5}
+function multi(){const c=S.shared;$('mnone').hidden=!!c;$('mhave').hidden=!c;if(c){const top=Math.max(1,...c.members.map(m=>m.minutes)),left=c.goal-c.minutes;
+    $('ccode').textContent=c.code.replace(/(\d{4})(\d{4})/,'$1 $2');$('ch').textContent=dur(c.minutes);$('crest').textContent=left>0?`完成まで あと${dur(left)}`:'完成済み';$('cbar').style.width=Math.min(100,c.minutes/c.goal*100)+'%';$('cnum').textContent=`仲間 ${c.members.length}人`;
+    $('mt').replaceChildren(...c.members.map(m=>{const r=el('li'),g=el('span','g'),b=el('i');b.style.width=m.minutes/top*100+'%';g.append(b);r.append(el('b','',shikona(m.name)+(m.me?'（あなた）':'')),el('span','h',dur(m.minutes)),g,el('span',m.today?'d on':'d',m.today?`今日 ${dur(m.today)}`:'今日はまだ'));return r}));
+    $('cl').hidden=!c.last;if(c.last)$('cl').textContent=`前回の滅亡は${c.last.date}。${shikona(c.last.name)}が${CAUSE[c.last.cause]??CAUSE.touched}、${dur(c.last.minutes)}が消えました。`;
+    $('cs').hidden=!c.note;$('cs').textContent=c.note||'';$('cinv').hidden=c.members.length>=5}
   open('multi',multi)}
 const coop=async(b,n,a)=>{b.disabled=true;const r=await act(n,a);b.disabled=false;if(r.error)toast(r.error);return !r.error};
 $('mnew').onclick=e=>coop(e.target,'sharedCreate');
@@ -163,10 +168,10 @@ $('mout').onclick=async e=>{if(await ask({title:'島を出る',text:'あなた�
 // ---- 売店
 const PR={all:['全部入り','広告なし、島ぜんぶ、下の買い切りぜんぶ'],islands:['島ぜんぶ','有料の4島'],noads:['広告なし','広告が消える。飾りは動画なしでもらえる'],
  'island.sakura':['桜の島','20時間で完成。最後は花の都'],'island.candy':['お菓子の島','15時間で完成。最後はお菓子の国'],'island.volcano':['火山の島','30時間で完成。最後は飛行船の都'],'island.desert':['砂漠の島','50時間で完成。最後は太陽の都'],
- 'doom.meteor':['隕石','滅亡のとき、空から落ちてくる'],'doom.tsunami':['大津波','滅亡のとき、波にのまれて沈む'],extra:['号外の滅亡届','滅亡届が新聞の号外になる'],blackboard:['黒板の画面','白い紙を黒板に変える'],sounds:['集中の音','雨・波・焚き火。ロック中も流れる'],goldname:['金の名前','番付の名前が金色になる'],decorations:['飾りぜんぶ','8種類が全部そろう'],details:['くわしい記録','月と年の合計、書き出し'],
- charm:['お守り','次の滅亡を1回だけ防ぐ。番付の時間は0に戻る。共同の島には効かない'],tip:['開発者を応援する','何ももらえません']};
+ 'doom.meteor':['隕石','滅亡のとき、空から落ちてくる'],'doom.tsunami':['大津波','滅亡のとき、波にのまれて沈む'],extra:['号外の滅亡届','滅亡届が新聞の号外になる'],blackboard:['黒板の画面','白い紙を黒板に変える'],sounds:['集中の音','雨・波・焚き火。集中している間だけ流れる'],goldname:['金の名前','ランキングの名前が金色になる'],decorations:['飾りぜんぶ','8種類が全部そろう'],details:['くわしい記録','月と年の合計、書き出し'],
+ charm:['お守り','次の滅亡を1回だけ防ぐ。ランキングの時間は0に戻る。共同の島には効かない'],tip:['作者を応援する','応援ポイントが1つもらえる']};
 const price=id=>S.products[id]?.price??'';
-let buying=false; async function buy(id){if(buying)return false;buying=true;if(sheet)REPAINT[sheet]?.();try{const r=await act('buy',{id});if(r.error)toast(r.error);if(r.pending)toast('承認を待っています。承認されると自動で使えます。');return !!r.ok}finally{buying=false;if(sheet)REPAINT[sheet]?.()}}
+let buying=false; async function buy(id){if(buying)return false;buying=true;if(sheet)REPAINT[sheet]?.();try{const r=await act('buy',{id});if(r.error)toast(r.error);if(r.pending)toast('承認を待っています。承認されると自動で使えます。');if(r.ok&&id=='tip')toast(`応援ありがとうございます。応援ポイントが${num(S.cheer)}になりました。`);return !!r.ok}finally{buying=false;if(sheet)REPAINT[sheet]?.()}}
 function shop(){const L=$('shopl'),y0=$('shop').scrollTop;L.replaceChildren();
   if(S.store!='ready'){const p=el('p','note',S.store=='failed'?'いま商品を読み込めません。通信を確かめて、もう一度お試しください。':'商品を読み込んでいます。');L.append(p);if(S.store=='failed'){const b=el('button','lnk rl2','もう一度読み込む');b.onclick=()=>act('reloadStore');L.append(b)}}
   const G=[['まとめて',['all','islands'].filter(k=>S.products[k]?.show)],['広告',['noads']],['島',['island.sakura','island.candy','island.volcano','island.desert']],['滅亡のしかた',['boom','doom.meteor','doom.tsunami']],['見た目と音',['extra','blackboard','sounds','goldname','decorations']],['記録',['details']],['お守り',S.charmSale||S.charm?['charm']:[]],['応援',['tip']]];
@@ -174,7 +179,7 @@ function shop(){const L=$('shopl'),y0=$('shop').scrollTop;L.replaceChildren();
     for(const id of ids){const r=el('div'),dt=el('dt'),dd=el('dd'),b=el('button','buy'),[n,d]=PR[id]||['爆発','はじめから使える'],fx=id=='boom'?'boom':id.startsWith('doom.')?id.slice(5):null,sv=S.products[id]?.saving;dt.append(n,el('small','',d+(sv?`。ばらで買うより${sv}安い`:'')));let f=null;
       const sale=()=>{b.textContent=price(id)||'準備中';if(price(id)&&!buying)f=()=>buy(id)};
       if(id=='charm')S.charm?b.textContent='持っている':sale();
-      else if(id=='tip')sale();
+      else if(id=='tip'){sale();if(S.cheer)dt.append(el('small','pts',`応援ポイント ${num(S.cheer)}`))}
       else if(fx&&(fx=='boom'||has(id))){b.textContent=S.fx==fx?'使用中':'使う';f=()=>act('setFx',{fx})}
       else if(!has(id))sale();
       else if(id=='blackboard'||id=='extra'){b.textContent=S.off[id]?'使う':'使用中';f=()=>act('toggle',{key:id})}
@@ -186,17 +191,17 @@ $('rst').onclick=async e=>{e.target.disabled=true;const r=await act('restore');e
 
 // ---- 設定
 const sw=(i,v)=>$(i).setAttribute('aria-checked',!!v);
-function settings(){$('tot').textContent=dur(S.total);$('best').textContent=dur(S.best);$('dc').textContent=S.deaths+'回';sw('snd',S.sound);sw('hap',S.haptics);sw('join',S.join);sw('nst',S.notifyStreak);sw('nwk',S.notifyWeekly);$('nm').textContent=shikona(S.name);$('nm').className=has('goldname')?'gold':'';
+function settings(){$('tot').textContent=dur(S.total);$('best').textContent=dur(S.best);$('dc').textContent=S.deaths+'回';$('cheer').hidden=!S.cheer;$('cheern').textContent=num(S.cheer||0);sw('snd',S.sound);sw('hap',S.haptics);sw('join',S.join);sw('nst',S.notifyStreak);sw('nwk',S.notifyWeekly);$('nm').textContent=shikona(S.name);$('nm').className=has('goldname')?'gold':'';
   const p=el('div','pick');if(has('sounds')){for(const [k,t] of[['none','なし'],['rain','雨'],['sea','波'],['fire','焚き火']]){const b=el('button',S.amb==k?'on':'',t);b.setAttribute('aria-pressed',S.amb==k);b.onclick=()=>act('setAmb',{amb:k});p.append(b)}$('ambd').replaceChildren(p)}else{const b=el('button','buy',price('sounds')||'準備中');b.disabled=!price('sounds')||buying;b.onclick=()=>buy('sounds');$('ambd').replaceChildren(b)}
   open('sett',settings)}
 $('sb').onclick=settings; $('nmb').onclick=$('men2').onclick=()=>naming();
 // 名前を決める。使えない文字は、閉じずにその場で言う
-async function naming(){const i=$('bin'),p=ask({title:'番付の名前',text:'ひらがな・カタカナ・英数字で8文字まで。番付と共同の島で、ほかの人にも見えます。本名は入れないでください。',ok:'この名前にする'});
+async function naming(){const i=$('bin'),p=ask({title:'ランキングの名前',text:'ひらがな・カタカナ・英数字で8文字まで。ランキングと共同の島で、ほかの人にも見えます。本名は入れないでください。',ok:'この名前にする'});
   $('buy').classList.add('top');$('bf').hidden=false;$('ber').textContent='';i.value=S.ownName?shikona(S.name):'';i.focus();
   const close=()=>{i.blur();scrollTo(0,0);$('bno').click()},done=()=>{close();settle()},settle=()=>{if(sheet=='rank')rank(board);else if(sheet=='sett')settings()};
   $('bok').onclick=async()=>{const r=await act('rename',{text:i.value});if(r.error)$('ber').textContent=r.error;else done()};
   $('brd').onclick=async()=>{await act('rename');done()};i.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)$('bok').click()};await p;scrollTo(0,0)}
-// 番付でほかの人の名前を押したとき
+// ランキングでほかの人の名前を押したとき
 async function hideName(a){if(a.me||!await ask({title:shikona(a.name),text:'この名前を見えなくして、別の名前に置きかえますか。',ok:'この名前を隠す',note:'いやな名前は、設定の「お問い合わせ」から知らせてください。'}))return;await act('hideName',{key:a.key});rank(board)}
 for(const [i,k] of[['snd','sound'],['hap','haptics'],['join','join'],['nst','notifyStreak'],['nwk','notifyWeekly']])$(i).onclick=()=>act('setting',{key:k,on:$(i).getAttribute('aria-checked')!='true'});
 for(const [i,w] of[['lpr','privacy'],['lct','contact']])$(i).onclick=()=>call('open',{page:w});
@@ -212,17 +217,15 @@ function more(){const M=$('more'),p=el('p','note');M.replaceChildren();p.append(
   const top=Math.max(1,...S.months.map(m=>m.minutes)),g=el('div','bars');for(const m of S.months){const r=el('div'),w=el('span'),i=el('i');i.style.width=m.minutes/top*100+'%';w.append(i);r.append(el('span','',m.label),w,el('span','',hm(m.minutes)));g.append(r)}
   const b=el('button','lnk rl2','記録を書き出す（CSV）');b.onclick=()=>call('exportCSV');M.append(g,...S.years.map(y=>el('p','note',`${y.year}年の合計　${dur(y.minutes)}`)),b)}
 
-// ---- 番付
-const KAKU=['横綱','大関','関脇','小結','前頭','前頭']; let board=0,rk=0;
+// ---- ランキング
+let board=0,rk=0;
 $('rb').onclick=()=>rank(0);$('t0').onclick=()=>rank(0);$('t1').onclick=()=>rank(1);
 async function rank(k){board=k;const me=++rk;paintRank({status:'loading',rows:[]});const r=await call('rank',{board:k});if(me==rk&&sheet=='rank')paintRank(r)}
-const RS={notYet:'最初の番付は、1月2日（土）の0時に始まります。それまでは、だれの名前も載りません。始まったあとにアプリを開くと、続いた時間が載ります。',loading:'番付を読み込んでいます。',signedOut:'番付を見るには、iPhoneの「設定」でGame Centerにサインインしてください。タイマーはサインインなしで使えます。',failed:'いま番付を読み込めません。通信を確かめて、もう一度開いてください。'};
+const RS={notYet:'最初のランキングは、1月2日（土）の0時に始まります。それまでは、だれの名前も載りません。始まったあとにアプリを開くと、続いた時間が載ります。',loading:'ランキングを読み込んでいます。',signedOut:'ランキングを見るには、iPhoneの「設定」でGame Centerにサインインしてください。タイマーはサインインなしで使えます。',failed:'いまランキングを読み込めません。通信を確かめて、もう一度開いてください。'};
 function paintRank(r){$('t0').setAttribute('aria-selected',!board);$('t1').setAttribute('aria-selected',!!board);const ok=r.status=='ok',rows=ok?r.rows:[];$('rs').hidden=ok&&rows.length>0;$('rs').textContent=RS[r.status]??(board?'今週はまだ、だれも滅亡していません。':'まだだれも載っていません。1回集中すると載ります。');$('rl').hidden=!rows.length;
-  $('rl').replaceChildren(...rows.slice(0,6).map((a,i)=>{const li=el('li'),t=el('span','t',a.minutes>=60?num(Math.floor(a.minutes/60)):a.minutes),nm=el('span','n m'+(a.gold?' gold':''),shikona(a.name));nm.onclick=()=>hideName(a);li.style.setProperty('--z',[46,38,32,28,25,22][i]+'px');t.append(el('small','',a.minutes>=60?'時間':'分'));li.append(el('span','k',KAKU[i]),nm,t);return li}));
-  $('rl').style.gridTemplateColumns=['1.75fr','1.4fr','1.15fr','1fr','.9fr','.8fr'].slice(0,Math.max(1,rows.length)).join(' ');
-  $('rl2').replaceChildren(...rows.slice(6).map(a=>{const li=el('li',a.me?'me':'');li.append(el('span','',`${a.rank}`),el('span',a.gold?'gold':'',shikona(a.name)),el('span','',dur(a.minutes)));li.onclick=()=>hideName(a);return li}));
+  $('rl').replaceChildren(...rows.map(a=>{const li=el('li',(a.me?'me':'')+(a.rank<=3?' top':''));li.append(el('span','k',num(a.rank)),el('span','n'+(a.gold?' gold':''),shikona(a.name)),el('span','t',dur(a.minutes)));li.onclick=()=>hideName(a);return li}));
   const wait=r.status=='notYet',m=ok&&r.me||((ok||wait)&&{rank:0,minutes:board?0:S.alive});$('me').hidden=!m;if(m){$('mer').textContent=m.rank?`${num(m.rank)}位`:wait?'開始前':'まだ載っていません';$('men').textContent=shikona(S.name);$('men').className=has('goldname')?'gold':'';$('met').textContent=m.minutes?dur(m.minutes):''}
-  $('rn').textContent=(board?'土曜0時から数えて、1回で失った時間が長い順。':'滅亡せずに続いた時間が長い順。1週間集中しないと外れます。')+(S.join?'':'設定で「全国番付に載る」が切になっているので、あなたは載りません。');open('rank',()=>{})}
+  $('rn').textContent=(board?'土曜0時から数えて、1回で失った時間が長い順。':'滅亡せずに続いた時間が長い順。1週間集中しないと外れます。')+(S.join?'':'設定で「ランキングに載る」が切になっているので、あなたは載りません。');open('rank',()=>{})}
 
 // ---- 触る
 let px=null,py=0,mv=0; const C=$('c');

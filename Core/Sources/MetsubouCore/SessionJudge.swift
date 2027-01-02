@@ -15,43 +15,14 @@ public struct ClockReading: Codable, Equatable, Sendable {
     }
 }
 
-/// アプリが裏に回っていた1回ぶんの記録。
-public struct Away: Codable, Equatable, Sendable {
-    public enum Evidence: String, Codable, Sendable {
-        /// まだ分からない(観測の途中でアプリが止められた場合もここに残る)
-        case unknown
-        /// 端末がロックされた
-        case locked
-        /// 観測できる時間が切れるまで、ロックされなかった
-        case leftSuspected
-        /// 一度ロックされたあと、ロックが外れたまま使われ続けた(音を流していて、裏でも動けるときだけ分かる)
-        case usedAfterUnlock
-    }
-
-    public var beganAt: Double
-    public var evidence: Evidence
-    /// 裏に回ってから、証拠がそろうまでの秒数
-    public var evidenceDelay: Double?
-    public var callSeen: Bool
-
-    public init(beganAt: Double, evidence: Evidence = .unknown, evidenceDelay: Double? = nil, callSeen: Bool = false) {
-        self.beganAt = beganAt
-        self.evidence = evidence
-        self.evidenceDelay = evidenceDelay
-        self.callSeen = callSeen
-    }
-
-    /// 最初に決まった証拠を採用する。ロックだけは、あとから分かっても上書きする(迷ったらセーフ)。
-    public mutating func note(_ e: Evidence, at mono: Double) {
-        guard e != .unknown else { return }
-        switch evidence {
-        case .unknown: break
-        case .locked: guard e == .usedAfterUnlock else { return }
-        case .leftSuspected: guard e == .locked else { return }
-        case .usedAfterUnlock: return
-        }
-        evidence = e
-        evidenceDelay = mono - beganAt
+/// 集中の途中でアプリから離れた記録。計っている間は画面をつけたままにするので、裏に回るのは、ほかのアプリへ移ったか、電源ボタンを押したときだけ。
+public struct Left: Codable, Equatable, Sendable {
+    public var at: Double
+    /// 離れてから数秒たっても、端末が動いていた。電池切れや電源オフの途中で裏に回っただけなら false のまま
+    public var sure = false
+    public init(at: Double, sure: Bool = false) {
+        self.at = at
+        self.sure = sure
     }
 }
 
@@ -65,19 +36,16 @@ public struct FocusSession: Codable, Equatable, Sendable {
     public var armedMono: Double
     /// 表示と集計用の日時。判定には使わない
     public var startDate: Date
-    public var hasPasscode: Bool
-    /// ロックするとすぐ鍵がかかる端末か(Face ID / Touch ID を使っている)。
-    /// 鍵がかかるまでの時間を延ばせる端末では、ロックが遅れて見えるので、離脱と言い切らない
-    public var locksAtOnce: Bool?
-    public var away: Away?
+    public var left: Left?
+    /// 電話に出たので、そこまでの分で終わりにした。minutes は数えられる分に縮めてある(1分たっていなければ0)
+    public var cutByCall: Bool?
     /// どの島のための集中か
     public var target: Target
     /// 始めたときにお守りを持っていたか。あとから買った分は効かない
     public var charmed: Bool
 
-    public init(id: UUID = UUID(), minutes: Int, now: ClockReading, countdown: Double, date: Date, hasPasscode: Bool,
-                locksAtOnce: Bool = false, target: Target = .solo(.south), charmed: Bool = false) {
-        self.locksAtOnce = locksAtOnce
+    public init(id: UUID = UUID(), minutes: Int, now: ClockReading, countdown: Double, date: Date,
+                target: Target = .solo(.south), charmed: Bool = false) {
         self.target = target
         self.charmed = charmed
         self.id = id
@@ -86,28 +54,39 @@ public struct FocusSession: Codable, Equatable, Sendable {
         self.startMono = now.mono + countdown
         self.bootID = now.bootID
         self.startDate = date.addingTimeInterval(countdown)
-        self.hasPasscode = hasPasscode
     }
 
     public var duration: Double { Double(minutes) * 60 }
-
-    /// 裏に回っている間に、離脱したと言い切れるか。時間が過ぎてから裏に回った分は数えない
-    public var leftForSure: Bool {
-        guard let a = away, !a.callSeen, a.beganAt < startMono + duration else { return false }
-        switch a.evidence {
-        case .unknown, .locked: return false
-        case .usedAfterUnlock: return true
-        case .leftSuspected: return !hasPasscode || locksAtOnce == true
-        }
-    }
-    /// 証拠を足す。離脱したと決まったあとは、ロックされても通話が来ても変わらない
-    public mutating func note(_ e: Away.Evidence, at mono: Double) { if !leftForSure { away?.note(e, at: mono) } }
-    public mutating func noteCall() { if !leftForSure { away?.callSeen = true } }
     public func elapsed(at mono: Double) -> Double { mono - startMono }
     public func remaining(at mono: Double) -> Double { max(0, duration - elapsed(at: mono)) }
+
+    public enum Leaving: Equatable, Sendable {
+        /// まだ数えていない。罰なしで取り消す
+        case cancelled
+        /// 電話に出た。そこまでの分で終わり
+        case cut
+        case left
+        /// もう時間が過ぎていた
+        case fine
+    }
+
+    /// アプリが裏に回った
+    public mutating func leave(at mono: Double, onCall: Bool) -> Leaving {
+        let e = elapsed(at: mono)
+        if e < 0 { return .cancelled }
+        if e >= duration { return .fine }
+        if onCall {
+            minutes = Int(e / 60)
+            cutByCall = true
+            return .cut
+        }
+        left = Left(at: mono)
+        return .left
+    }
 }
 
 public enum DoomCause: String, Codable, Sendable, CaseIterable {
+    /// unlocked は、ロックを許していた頃の共同の島の記録を読むためだけに残す
     case touched, leftApp, unlocked, relaunched
 }
 
@@ -134,6 +113,9 @@ public struct SessionJudge: Sendable {
     public init() {}
 
     public func judge(_ s: FocusSession, _ event: SessionEvent, now: ClockReading) -> Verdict {
+        // 離れたことが確かなら、あとから再起動しても取り消せない
+        if s.left?.sure == true { return .doomed(.leftApp) }
+        if s.cutByCall == true { return s.minutes > 0 ? .completed : .void }
         if rebooted(s, now) { return .void }
         let elapsed = s.elapsed(at: now.mono)
         // カウントダウンの間は、何をしても罰はない
@@ -141,24 +123,15 @@ public struct SessionJudge: Sendable {
         let over = elapsed >= s.duration
 
         switch event {
-        case .tick:
+        case .tick: return over ? .completed : .running
+        case .touch: return over ? .completed : .doomed(.touched)
+        case .returned:
+            // 時間が過ぎてから戻っても、途中で離れたことは変わらない
+            if s.left != nil { return .doomed(.leftApp) }
             return over ? .completed : .running
-
-        case .touch:
-            return over ? .completed : .doomed(.touched)
-
-        case .returned, .relaunched:
-            if let away = s.away, away.callSeen {
-                return over ? .completed : .running
-            }
-            if !over {
-                if s.leftForSure { return .doomed(.leftApp) }
-                if event == .relaunched { return .doomed(.relaunched) }
-                // 裏に回った記録がないのに「戻った」と言われたら、触った証拠がないので続ける
-                guard let away = s.away else { return .running }
-                return .doomed(away.evidence == .locked ? .unlocked : .leftApp)
-            }
-            return s.leftForSure ? .doomed(.leftApp) : .completed
+        case .relaunched:
+            if s.left != nil { return .doomed(.leftApp) }
+            return over ? .completed : .doomed(.relaunched)
         }
     }
 

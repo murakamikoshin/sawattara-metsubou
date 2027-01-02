@@ -28,7 +28,6 @@ targets:
       - App/Sources
       - App/Resources
       - App/PrivacyInfo.xcprivacy
-      - Shared
       # 島と画面。フォルダのまま入れる
       - path: Web/dist
         type: folder
@@ -36,7 +35,6 @@ targets:
     dependencies:
       - package: MetsubouCore
       - package: GoogleMobileAds
-      - target: MetsubouLive
     entitlements:
       path: App/Metsubou.entitlements
       properties:
@@ -51,8 +49,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.productivity
-        NSSupportsLiveActivities: true
-        UIBackgroundModes: [audio, fetch]
+        UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.koshin.metsubou.shared]
         CFBundleURLTypes:
           - CFBundleURLName: com.koshin.metsubou
@@ -237,29 +234,6 @@ targets:
         AD_REWARDED: ca-app-pub-3863314847163872/7106293655
         AD_INTERSTITIAL: ca-app-pub-3863314847163872/1776489089
         AD_BANNER: ca-app-pub-3863314847163872/8802518701
-  MetsubouLive:
-    type: app-extension
-    platform: iOS
-    sources:
-      - App/Live
-      - Shared
-    dependencies:
-      - sdk: SwiftUI.framework
-      - sdk: WidgetKit.framework
-    info:
-      path: App/Live-Info.plist
-      properties:
-        CFBundleDisplayName: 触ったら滅亡
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.koshin.metsubou.live
-        PRODUCT_NAME: MetsubouLive
-        TARGETED_DEVICE_FAMILY: "1" # XcodeGen の初期値(iPhoneとiPad)が勝つので、ここにも書く
-        SKIP_INSTALL: YES
   MetsubouUITests:
     type: bundle.ui-testing
     platform: iOS

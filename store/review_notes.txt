@@ -4,24 +4,24 @@ A focus timer for people who keep picking up their phone while studying or worki
 How to test (no account or sign-in needed)
 1. Tap はじめる on the title screen. Drag the dial to 1 minute (or tap the number and type 1).
 2. Tap スマホを置いて集中, then わかった (shown once). A 10-second countdown starts.
-3. Success: lock the device with the side button and wait for the notification (about 70 seconds). Unlock and open the app: the island has grown.
-4. Failure: start again, wait for the countdown to end, then touch the screen, or go to another app and come back before the time is up. The island explodes.
-A device passcode is needed to tell locking from leaving the app. Without a passcode the screen stays on, and the app says so before starting.
+3. Success: leave the phone alone for 1 minute (the screen stays on; if you lay the phone face down the proximity sensor turns it dark). The island has grown.
+4. Failure: start again, wait for the countdown to end, then touch the screen, open another app or press the side button. The island explodes. If you left the app, a notification says so and the result is shown when you come back.
+Answering an incoming call ends the session and counts the minutes up to that point.
 
 In-app purchases
 Home screen > 売店 (Shop, the 4th button at the bottom). 15 non-consumables and 2 consumables. Restore: 設定 (Settings, 5th button) > 購入を復元する.
 お守り (Charm, consumable) prevents the next loss once. It must be bought before a session and is not offered on the failure screen.
 
-Background audio
-UIBackgroundModes "audio" is used by the purchased item 集中の音 (Focus sounds: rain, waves, bonfire). After buying it: Settings > 集中の音 > choose 雨, start a session and lock the device. The sound keeps playing until the session ends.
-UIBackgroundModes "fetch" checks whether a friend's action destroyed the shared island.
+Background mode
+UIBackgroundModes "fetch" checks whether a friend's action destroyed the shared island. Focus sounds play only while the app is in front.
+
+お守り and 作者を応援する are consumables. Each support purchase adds 1 応援ポイント (support point). Points are only a count of the user's support: they cannot be spent or exchanged, do not expire and do not affect the game.
 
 Shared island (共同の島)
-Home screen > 島 > 共同の島. Up to 5 people who know the same 8-digit code grow one island. There is no text input: names are chosen from a fixed list, so there is no user-generated content or chat.
+Home screen > 島 > 共同の島. Up to 5 people who know the same 8-digit code grow one island. The only text other members see is the nickname described below. There is no chat.
 
 External services
 Apple Game Center (weekly leaderboards), StoreKit, Google AdMob (after a finished session and under three list screens, never during a session), Google Firebase (anonymous sign-in and one small database document per shared island).
 The app is offered in Japan only.
 
 Nicknames: players can choose a nickname (up to 8 kana, letters or digits) shown on the weekly ranking and in the optional shared island. Objectionable words are rejected on entry and also filtered on display. Tapping another player's name in the ranking lets you hide it, and reports can be sent from Settings > お問い合わせ (Contact). There is no chat and no free text beyond the nickname.
-The first weekly ranking starts on January 2, 2027 (JST). Until then the ranking screen explains this.

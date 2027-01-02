@@ -22,6 +22,8 @@ struct RootView: View {
         .background(.white)
         .statusBarHidden(timing)
         .persistentSystemOverlays(timing ? .hidden : .automatic)
+        // 画面の端から通知センターなどを引き出す動きも、1回目はアプリが受け取る(触ったことになる)
+        .defersSystemGestures(on: timing ? .all : [])
         .ignoresSafeArea(.keyboard)
     }
 }

@@ -22,7 +22,7 @@ enum Notices {
         c.timeZone = TimeZone(identifier: "Asia/Tokyo")
         c.weekday = 7
         c.hour = 8
-        add("weekly", title: "今週の番付が始まりました", body: "先週の順位は消えました。いちばん上はまだ空いています。", trigger: UNCalendarNotificationTrigger(dateMatching: c, repeats: true))
+        add("weekly", title: "今週のランキングが始まりました", body: "先週の順位は消えました。いちばん上はまだ空いています。", trigger: UNCalendarNotificationTrigger(dateMatching: c, repeats: true))
     }
 
     static func planBreak(until: Date?) {
@@ -44,5 +44,13 @@ enum Notices {
         c.body = body
         c.sound = .default
         center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
+    }
+}
+
+/// アプリが前にいるときの通知。終わりの合図だけ音を鳴らし、ほかは出さない(集中の途中に鳴らさないため)
+final class NoticeSound: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = NoticeSound()
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions {
+        n.request.identifier == "session-end" ? [.sound] : []
     }
 }

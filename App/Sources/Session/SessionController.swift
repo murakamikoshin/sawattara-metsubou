@@ -1,3 +1,4 @@
+import CallKit
 import MetsubouCore
 import Observation
 import UIKit
@@ -18,7 +19,7 @@ final class SessionController {
     }
 
     static let countdownSeconds = 10.0
-    private static let noticeID = "session-end"
+    static let noticeID = "session-end"
 
     private(set) var session: FocusSession?
     private(set) var result: Result?
@@ -28,25 +29,33 @@ final class SessionController {
 
     /// 結果が出たときに1回だけ呼ぶ
     @ObservationIgnored var onResult: ((Result) -> Void)?
-    /// 前に戻ったが集中は続いているとき(通話のあとなど)
+    /// 前に戻ったが集中は続いているとき
     @ObservationIgnored var onResume: (() -> Void)?
-    /// 裏にいる間に、離脱したと決まったとき
+    /// 離れて数秒たち、滅亡が決まったとき。アプリは裏にいる
     @ObservationIgnored var onLeft: ((FocusSession) -> Void)?
+    /// 数え始める前に離れたので、取り消した。アプリが前に戻ってから呼ぶ
+    @ObservationIgnored var onCancelled: (() -> Void)?
+    /// 伏せて画面が消えた、または戻った
+    @ObservationIgnored var onDark: ((Bool) -> Void)?
     @ObservationIgnored private var point: CGPoint?
     @ObservationIgnored private let store = SessionStore()
     @ObservationIgnored private let judge = SessionJudge()
-    @ObservationIgnored private let monitor = LockMonitor()
+    @ObservationIgnored private let calls = CXCallObserver()
+    @ObservationIgnored private var earlierCalls = Set<UUID>()
+    @ObservationIgnored private var cancelled = false
+    @ObservationIgnored private var confirm: Task<Void, Never>?
+    @ObservationIgnored private var leave: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private let log = JudgeLog.shared
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var inBackground = false
 
     init() {
-        monitor.onSignal = { [weak self] in self?.handle($0) }
         let nc = NotificationCenter.default
         let watch: [(Notification.Name, @MainActor (SessionController) -> Void)] = [
             (UIApplication.willResignActiveNotification, { $0.note(ifRunning: "inactive になった") }),
             (UIApplication.didEnterBackgroundNotification, { $0.wentToBackground() }),
             (UIApplication.didBecomeActiveNotification, { $0.becameActive() }),
+            (UIDevice.proximityStateDidChangeNotification, { $0.onDark?(UIDevice.current.proximityState) }),
         ]
         for (name, act) in watch {
             nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -66,14 +75,12 @@ final class SessionController {
         guard session == nil else { return }
 
         result = nil
-        let s = FocusSession(minutes: minutes, now: DeviceClock.now, countdown: Self.countdownSeconds,
-                             date: Date(), hasPasscode: DeviceClock.hasPasscode, locksAtOnce: DeviceClock.locksAtOnce, target: target, charmed: charmed)
+        let s = FocusSession(minutes: minutes, now: DeviceClock.now, countdown: Self.countdownSeconds, date: Date(), target: target, charmed: charmed)
         session = s
         store.save(s)
-        // パスコードがない端末はロックを見分けられないので、画面をつけたままにする
-        UIApplication.shared.isIdleTimerDisabled = !s.hasPasscode
-        scheduleNotice(for: s)
-        log.add("開始 \(s.minutes)分 パスコード\(s.hasPasscode ? "あり" : "なし") 即ロック\(s.locksAtOnce == true ? "あり" : "なし") 起動ID\(s.bootID == nil ? "なし" : "あり") \(UIDevice.current.systemVersion) 低電力\(ProcessInfo.processInfo.isLowPowerModeEnabled ? "入" : "切")")
+        earlierCalls = Set(calls.calls.filter { !$0.hasEnded }.map(\.uuid))
+        keepScreen(true)
+        log.add("開始 \(s.minutes)分 起動ID\(s.bootID == nil ? "なし" : "あり") \(UIDevice.current.systemVersion) 近接\(UIDevice.current.isProximityMonitoringEnabled ? "あり" : "なし") 低電力\(ProcessInfo.processInfo.isLowPowerModeEnabled ? "入" : "切")")
         runTicker()
     }
 
@@ -94,73 +101,79 @@ final class SessionController {
 
     // MARK: 出来事
 
+    /// 計っている間は画面をつけたままにし、伏せたら近接センサーで暗くする。
+    /// アプリがずっと動いているので、裏に回ったら、それは離れたということになる
+    private func keepScreen(_ on: Bool) {
+        UIApplication.shared.isIdleTimerDisabled = on
+        UIDevice.current.isProximityMonitoringEnabled = on
+    }
+
+    /// 始めたあとにかかってきた電話に出ているか。通話しながら始めて離れるのは、電話のせいにできない
+    private var onCall: Bool { calls.calls.contains { !$0.hasEnded && !earlierCalls.contains($0.uuid) } }
+
     private func wentToBackground() {
         inBackground = true
         guard var s = session else { return }
-        s.away = Away(beganAt: DeviceClock.mono)
+        ticker?.cancel()
+        let how = s.leave(at: DeviceClock.mono, onCall: onCall)
+        log.add("裏に回った \(how) 経過\(fmt(s.elapsed(at: DeviceClock.mono)))")
+        if how == .cancelled {
+            cancelled = true
+            cleanUp()
+            return
+        }
         session = s
         store.save(s)
-        log.add("裏に回った 経過\(fmt(s.elapsed(at: DeviceClock.mono))) 明るさ\(String(format: "%.2f", UIScreen.main.brightness)) 猶予\(fmt(min(UIApplication.shared.backgroundTimeRemaining, 999)))")
-        ticker?.cancel()
-        monitor.beginWatching()
+        guard how == .left else { return }
+        // 電池切れや電源オフの途中でも裏に回る。数秒たっても動いていれば、離れたと決めて知らせる
+        leave = UIApplication.shared.beginBackgroundTask(withName: "left") { [weak self] in
+            MainActor.assumeIsolated { self?.endLeave() }
+        }
+        confirm = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, let self, var s = self.session, s.left != nil else { return }
+            s.left?.sure = true
+            self.session = s
+            self.store.save(s)
+            self.log.add("離れたと決めた")
+            self.onLeft?(s)
+            try? await Task.sleep(nanoseconds: 1_500_000_000) // 通知を出し終えるまで
+            if !Task.isCancelled { self.endLeave() }
+        }
     }
 
-    private func handle(_ signal: LockMonitor.Signal) {
-        guard var s = session else { return }
-        let now = DeviceClock.mono
-        switch signal {
-        case .call:
-            log.add("通話の動き")
-            guard s.away != nil else { return }
-            s.noteCall()
-        case .locked(let how):
-            guard s.away != nil else { return }
-            s.note(.locked, at: now)
-            log.add("ロックを確認(\(how)) 裏に回って\(fmt(s.away?.evidenceDelay ?? 0))")
-        case .leftSuspected:
-            guard s.away != nil else { return }
-            s.note(.leftSuspected, at: now)
-            log.add("離脱の疑い 裏に回って\(fmt(s.away?.evidenceDelay ?? 0))")
-        case .used:
-            guard s.away != nil else { return }
-            s.note(.usedAfterUnlock, at: now)
-            log.add("ロックが外れたまま使われている 裏に回って\(fmt(s.away?.evidenceDelay ?? 0))")
-        }
-        let leftNow = s.leftForSure && session?.leftForSure == false
-        session = s
-        store.save(s)
-        if leftNow {
-            // 「終わりました」の代わりに、滅亡をその場で知らせる。結果の画面は、次に開いたときに出す
-            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.noticeID])
-            onLeft?(s)
-        }
+    private func endLeave() {
+        confirm?.cancel()
+        confirm = nil
+        guard leave != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(leave)
+        leave = .invalid
     }
 
     private func becameActive() {
         let was = inBackground
         inBackground = false
-        monitor.endWatching()
+        endLeave()
+        if cancelled {
+            cancelled = false
+            onCancelled?()
+        }
         guard session != nil else { return }
-        if was {
-            if monitor.callActive { session?.noteCall() }
-            log.add("前に戻った")
-            decide(.returned)
-            if session != nil {
-                session?.away = nil
-                if let s = session { store.save(s) }
-                runTicker()
-                onResume?()
-            }
-        } else {
-            log.add("active に戻った(裏には回っていない)")
+        log.add(was ? "前に戻った" : "active に戻った(裏には回っていない)")
+        guard was else { return }
+        decide(.returned)
+        if session != nil {
+            runTicker()
+            onResume?()
         }
     }
 
     private func resumeAfterLaunch() {
         guard let s = store.load() else { return }
         session = s
-        log.add("アプリを開き直した 証拠=\(s.away?.evidence.rawValue ?? "なし")")
+        log.add("アプリを開き直した 離脱=\(s.left != nil)")
         decide(.relaunched)
+        // 数えている途中で開き直せるのは、再起動を見分けられない端末だけ
     }
 
     // MARK: 判定
@@ -170,10 +183,11 @@ final class SessionController {
         let now = DeviceClock.now
         let v = judge.judge(s, e, now: now)
         guard v != .running else { return }
-        log.add("結果 \(label(v)) きっかけ=\(e) 経過\(fmt(s.elapsed(at: now.mono)))/\(fmt(s.duration)) 証拠=\(s.away?.evidence.rawValue ?? "なし") 通話=\(s.away?.callSeen == true)")
+        log.add("結果 \(label(v)) きっかけ=\(e) 経過\(fmt(s.elapsed(at: now.mono)))/\(fmt(s.duration)) 離脱=\(s.left != nil) 電話=\(s.cutByCall == true)")
         result = Result(verdict: v, session: s, elapsed: min(max(0, s.elapsed(at: now.mono)), s.duration),
                         point: point, live: e == .tick || e == .touch)
         cleanUp()
+        if v == .completed, e == .tick { ring(s) }
         if let r = result { onResult?(r) }
     }
 
@@ -193,20 +207,19 @@ final class SessionController {
 
     private func cleanUp() {
         ticker?.cancel()
-        monitor.endWatching()
+        endLeave()
         session = nil
         store.clear()
-        UIApplication.shared.isIdleTimerDisabled = false
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.noticeID])
+        keepScreen(false)
     }
 
-    private func scheduleNotice(for s: FocusSession) {
+    /// 時間が来たことを、通知の音で知らせる。アプリが前にいるので、音だけ鳴って表示は出ない(NoticeSound)
+    private func ring(_ s: FocusSession) {
         let c = UNMutableNotificationContent()
         c.title = "\(s.minutes)分、終わりました"
         c.body = "もうスマホを触って大丈夫です。"
         c.sound = .default
-        let t = UNTimeIntervalNotificationTrigger(timeInterval: s.duration + Self.countdownSeconds, repeats: false)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.noticeID, content: c, trigger: t))
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.noticeID, content: c, trigger: nil))
     }
 
     private func note(ifRunning t: String) { if session != nil { log.add(t) } }

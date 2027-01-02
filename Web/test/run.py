@@ -59,9 +59,12 @@ async def main():
         open(f'{OUT}/{n}.jpg','wb').write(base64.b64decode((await J("MS.shared_image")).split(',')[1])); await J("MS.shared_image=null")
     await save('20share_doom'); print('   ', await J("MS.share_text"))
     # 裏から戻って滅亡・開き直し
-    for cause, txt in (('leftApp','ほかのアプリを開いたため'),('unlocked','ロックを解除したため'),('relaunched','アプリを閉じたため')):
+    for cause, txt in (('leftApp','アプリから離れたため'),('unlocked','ロックを解除したため'),('relaunched','アプリを閉じたため')):
         await J("MS.p.south=200;mockEvent({});G.home()"); await C('#go'); await J("MS.session.t0-=11000"); await J(f"MS.end('doomed',{{cause:'{cause}',live:false,elapsed:5}})"); await settle(); await g.wait_for_timeout(200); ok(txt, await T('#x5') == txt and await T('#x2') == '3時間25分')
     await C('#isl'); await C('#go'); await J("MS.end('void')"); await g.wait_for_timeout(100); ok('再起動は無効', await scr() == 'home' and await vis('#toast')); await shot('09void')
+    # 電話と、始める前に離れたとき、伏せたとき
+    await C('#go'); await skip(); await J("mockEvent({type:'dark',on:true})"); await J("mockEvent({type:'dark',on:false})"); await J("MS.session.minutes=3;MS.end('completed',{call:true,live:false})"); await g.wait_for_timeout(200); ok('電話に出たら、そこまでの分', await vis('#dcall') and '3分' in await T('#dh')); await shot('09call'); await C('#again'); await g.wait_for_timeout(150)
+    await C('#go'); await J("MS.session=null;mockEvent({type:'cancelled'})"); await g.wait_for_timeout(100); ok('数える前に離れたら取り消し', await scr() == 'home')
     # 売店の全商品
     await C('#hb'); await shot('11shop'); n = await J("document.querySelectorAll('#shopl .buy').length"); ok(f'売店 {n}行', n == 18)
     await C('#shop .x')
@@ -72,7 +75,7 @@ async def main():
     ok('残りが安い人に「島ぜんぶ」を出さない', await row('島ぜんぶ') is None)
     for nm, key in (('砂漠の島','island.desert'),('隕石','doom.meteor'),('大津波','doom.tsunami'),('号外の滅亡届','extra'),('黒板の画面','blackboard'),('集中の音','sounds'),('金の名前','goldname'),('飾りぜんぶ','decorations'),('くわしい記録','details'),('広告なし','noads')):
         await buyrow(nm); ok(nm+' を買った', await J(f"!!G.S.own['{key}']"))
-    await buyrow('お守り'); ok('お守り', await row('お守り') == '持っている'); await buyrow('開発者を応援する'); await shot('14shop2'); ok('大津波が使用中', await row('大津波') == '使用中'); await buyrow('隕石'); ok('隕石に切替', await row('隕石') == '使用中'); await C('#shop .x')
+    await buyrow('お守り'); ok('お守り', await row('お守り') == '持っている'); await buyrow('作者を応援する'); ok('応援ポイント', await J('G.S.cheer') == 1 and await J("document.querySelector('#shopl .pts').textContent") == '応援ポイント 1'); await shot('14shop2'); ok('大津波が使用中', await row('大津波') == '使用中'); await buyrow('隕石'); ok('隕石に切替', await row('隕石') == '使用中'); await C('#shop .x')
     ok('飾りが8つ', await J("G.S.decos.length") == 8); ok('黒板', await J("document.getElementById('app').classList.contains('board')")); await shot('15board')
     await C('#kb'); ok('広告なしでバナーが消える', not await J("document.getElementById('rec').classList.contains('ads')")); await shot('16rec'); await J("document.querySelector('#more .rl2').click()"); ok('書き出し', await J("MS.log.includes('csv')")); await C('#rec .x')
     await C('#sb'); await J("document.querySelectorAll('#ambd button')[1].click()"); await g.wait_for_timeout(80); ok('雨を選べる', await J("G.S.amb") == 'rain'); await C('#hap'); ok('振動を切れる', not await J("G.S.haptics")); await C('#nmb'); await g.fill('#bin','恒紳'); await C('#bok'); await g.wait_for_timeout(80); ok('漢字の名前は理由を言って断る', '漢字' in await J("document.querySelector('#ber').textContent") and not await J("document.querySelector('#buy').hidden")); await shot('17name'); await g.fill('#bin','コーシン'); await C('#bok'); await g.wait_for_timeout(120); ok('自分で決めた名前になる', await J("document.querySelector('#nm').textContent") == 'コーシン' and await J("document.querySelector('#buy').hidden")); await shot('17sett'); await C('#sett .x')
@@ -89,7 +92,7 @@ async def main():
     await J("G.home()"); await J("MS.target='south';MS.p.south=590;mockEvent({})"); await complete(25); await g.wait_for_timeout(100); ok('完成', '完成' in await T('#dh')); await shot('25clear', 60); await C('#dshare'); await g.wait_for_function("MS.shared_image", timeout=20000); await save('26share_clear'); await C('#again'); await g.wait_for_timeout(200); ok('次の島へ', await J("G.S.target") == 'snow')
     await C('#ib'); await J("[...document.querySelectorAll('#sl button')][0].click()"); await g.wait_for_timeout(200); ok('完成した島はそのまま', await T('#rest0') == '完成済み'); await C('#go'); await C('#bok'); await g.wait_for_timeout(200); ok('2周目は無人島から', await J("G.S.worlds.south.minutes") == 0 and await T('#stn') == '無人島'); await C('#ib'); await J("document.querySelector('#cvl button').click()"); await shot('27view', 40); ok('完成した姿を見る', await scr() == 'view'); await C('#vx'); await C('#stage .x')
     # 番付の状態
-    await C('#rb'); await g.wait_for_timeout(100); ok('番付に名前が並ぶ', await J("document.querySelectorAll('#rl li').length==6&&document.querySelectorAll('#rl2 li').length==3") and await vis('#me')); await shot('28rank'); await C('#rank .x')
+    await C('#rb'); await g.wait_for_timeout(100); ok('ランキングに名前が並ぶ', await J("document.querySelectorAll('#rl li').length==9&&document.querySelector('#rl .k').textContent=='1'") and await vis('#me')); await shot('28rank'); await C('#rank .x')
     for s in ('signedOut','failed'): await J(f"MS.rank='{s}'"); await C('#rb'); await g.wait_for_timeout(100); ok('番付 '+s, await vis('#rs')); await C('#rank .x')
     await J("MS.store='failed';mockEvent({})"); await C('#hb'); ok('商品が取れないとき再読み込み', await J("G.S.store") == 'ready'); await C('#shop .x')
     # はみ出し

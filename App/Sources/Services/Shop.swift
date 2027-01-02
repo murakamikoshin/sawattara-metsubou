@@ -16,6 +16,8 @@ final class Shop {
     var onChange: (() -> Void)?
     /// お守りが買えた。保存を終えてから戻ること
     var onCharm: (() -> Void)?
+    /// 応援してもらった
+    var onCheer: (() -> Void)?
 
     private var updates: Task<Void, Never>?
     private static let ownedKey = "shop.owned", doneKey = "shop.consumed"
@@ -87,7 +89,7 @@ final class Shop {
             var done = UserDefaults.standard.stringArray(forKey: Self.doneKey) ?? []
             let id = String(t.id)
             if !done.contains(id), t.revocationDate == nil {
-                if g == .charm { onCharm?() }
+                if g == .charm { onCharm?() } else if g == .tip { onCheer?() }
                 done.append(id)
                 UserDefaults.standard.set(Array(done.suffix(200)), forKey: Self.doneKey)
             }
