@@ -1,12 +1,12 @@
 import Foundation
 
-/// 完走の画面を離れるときに、全画面広告を出してよいか。通算4回目の完走から2回に1回、1日3回まで。
+/// 完走の画面を離れるときに、全画面広告を出してよいか。通算3回目の完走から毎回、1日4回まで。
 public struct AdPolicy: Codable, Equatable, Sendable {
     public struct Config: Codable, Equatable, Sendable {
         public var enabled = true
-        public var firstCompletion = 4
-        public var every = 2
-        public var perDay = 3
+        public var firstCompletion = 3
+        public var every = 1
+        public var perDay = 4
         public init() {}
     }
     public var shownToday = 0

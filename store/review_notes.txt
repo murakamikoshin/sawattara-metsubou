@@ -21,7 +21,7 @@ Shared island (共同の島)
 Home screen > 島 > 共同の島. Up to 5 people who know the same 8-digit code grow one island. The only text other members see is the nickname described below. There is no chat.
 
 External services
-Apple Game Center (weekly leaderboards), StoreKit, Google AdMob (after a finished session and under three list screens, never during a session), Google Firebase (anonymous sign-in and one small database document per shared island).
+Apple Game Center (weekly leaderboards), StoreKit, Google AdMob (after a finished session and under list screens and on the home screen during a break, never during a session), Google Firebase (anonymous sign-in and one small database document per shared island).
 The app is offered in Japan only.
 
 Nicknames: players can choose a nickname (up to 8 kana, letters or digits) shown on the weekly ranking and in the optional shared island. Objectionable words are rejected on entry and also filtered on display. Tapping another player's name in the ranking lets you hide it, and reports can be sent from Settings > お問い合わせ (Contact). There is no chat and no free text beyond the nickname.

@@ -19,14 +19,14 @@ const commit = async (u, fields, mask, times, create) => {
 const q = u => "`" + u.uid + "`", n = async u => (await read(u)).j.fields, sleep = ms => new Promise(r => setTimeout(r, ms));
 const a = await signIn(), b = await signIn(); ok("匿名ログイン2人", true);
 let r = await send(`https://securetoken.googleapis.com/v1/token?key=${K}`, { grant_type: "refresh_token", refresh_token: a.refresh }); ok("ログインの更新", r.ok && r.j.id_token, r.why);
-r = await commit(a, { v: int(1), minutes: int(0), epoch: int(0), members: map({ [a.uid]: member(3) }), sessions: map({}) }, null, ["active"], true); ok("島を作る", r.ok, r.why);
+r = await commit(a, { v: int(1), minutes: int(0), epoch: int(0), members: map({ [a.uid]: member(7000000000000000000n) }), sessions: map({}) }, null, ["active"], true); ok("島を作る", r.ok, r.why);
 r = await read(b, "00000000"); ok("ない合言葉は404", r.status === 404, r.why);
 r = await read(null); ok("ログインなしでは読めない", !r.ok);
 r = await send(`${FS}${ROOT}/islands`, null, a.token); ok("一覧は取れない", !r.ok);
 r = await commit(b, { members: map({ [b.uid]: member(7) }) }, [`members.${q(b)}`], []); ok("合言葉で入る", r.ok, r.why);
 r = await commit(a, { sessions: map({ [a.uid]: map({ p: int(1) }) }) }, [`sessions.${q(a)}.p`], [`sessions.${q(a)}.s`]); ok("Aが1分を始める", r.ok, r.why);
 r = await commit(b, { sessions: map({ [b.uid]: map({ p: int(30) }) }) }, [`sessions.${q(b)}.p`], [`sessions.${q(b)}.s`]); ok("Bが30分を始める", r.ok, r.why);
-const fin = () => commit(a, { minutes: int(1), members: map({ [a.uid]: member(3, 1, 0, 20261231, 1) }) }, ["minutes", `members.${q(a)}`, `sessions.${q(a)}`], ["active"]);
+const fin = () => commit(a, { minutes: int(1), members: map({ [a.uid]: member(7000000000000000000n, 1, 0, 20261231, 1) }) }, ["minutes", `members.${q(a)}`, `sessions.${q(a)}`], ["active"]);
 r = await fin(); ok("時間前の完走は弾く", !r.ok);
 await sleep(63e3);
 r = await fin(); ok("1分たったら完走できる", r.ok, r.why); ok("島に1分たまる", (await n(b)).minutes.integerValue === "1");

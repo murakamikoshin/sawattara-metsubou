@@ -3,7 +3,7 @@ import GoogleMobileAds
 import MetsubouCore
 import SwiftUI
 
-/// 広告は3か所だけ。完走画面の任意の動画、完走画面を離れるときの全画面、記録・番付・島の一覧の下のバナー。
+/// 広告は3か所だけ。完走画面の任意の動画、完走画面を離れるときの全画面、一覧の画面の下と休憩中のホームのバナー。計っている間と、滅亡の直後には出さない。
 /// 出してよいかは AdPolicy が決める。ここは読み込みと表示だけ。
 @MainActor
 final class Ads: NSObject, FullScreenContentDelegate {

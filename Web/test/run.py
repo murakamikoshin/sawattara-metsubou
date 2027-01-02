@@ -47,8 +47,9 @@ async def main():
     # 評価のお願いと広告の回数
     for i in range(2, 9):
         await complete(); n = await J("MS.log.filter(x=>x=='interstitial').length"); await C('#again'); await g.wait_for_timeout(150)
-        d = await J("MS.log.filter(x=>x=='interstitial').length") - n; ok(f'{i}回目の全画面広告={d}', d == (1 if i in (4, 6, 8) else 0))
-    for q, n in (('#kb','rec'),('#rb','rank'),('#ib','stage')): await C(q); ok(f'{n}にバナー', await J(f"document.getElementById('{n}').classList.contains('ads')&&MS.banner")); await shot('10'+n); await C(f'#{n} .x'); ok('閉じたらバナーも消える', not await J("MS.banner"))
+        d = await J("MS.log.filter(x=>x=='interstitial').length") - n; ok(f'{i}回目の全画面広告={d}', d == (1 if i in (3, 4, 5, 6) else 0))
+    await J("MS.breakUntil=Date.now()+3e5;mockEvent({})"); await g.wait_for_timeout(600); ok('休憩中のホームにバナー', await J("MS.banner&&document.querySelector('#home').classList.contains('ads')")); await shot('10brk'); await J("MS.breakUntil=0;mockEvent({})"); await g.wait_for_timeout(600); ok('休憩が終わると消える', not await J('MS.banner'))
+    for q, n in (('#kb','rec'),('#rb','rank'),('#ib','stage'),('#sb','sett')): await C(q); ok(f'{n}にバナー', await J(f"document.getElementById('{n}').classList.contains('ads')&&MS.banner")); await shot('10'+n); await C(f'#{n} .x'); ok('閉じたらバナーも消える', not await J("MS.banner"))
     # 滅亡
     await J("MS.p.south=300;MS.alive=300;mockEvent({})"); await complete(1); await J("G.home()"); await J("MS.speed=1"); await C('#go'); await skip()
     await J("document.getElementById('c').dispatchEvent(new PointerEvent('pointerdown',{clientX:200,clientY:400,bubbles:true}))"); await g.wait_for_timeout(100); await shot('07boom', 14); await settle(); await g.wait_for_timeout(1500)

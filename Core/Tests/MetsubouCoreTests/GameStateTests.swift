@@ -179,8 +179,11 @@ final class AdPolicyTests: XCTestCase {
         p.interstitialDue(completions: n, noAds: noAds, watchedReward: reward, finishedIsland: fin, today: on ?? d, config: c ?? self.c)
     }
 
-    func testEverySecondFromFourth() {
-        XCTAssertEqual((1...9).map { due($0) }, [false, false, false, true, false, true, false, true, false])
+    func testEveryTimeFromThird() {
+        XCTAssertEqual((1...5).map { due($0) }, [false, false, true, true, true])
+        var half = c
+        half.every = 2
+        XCTAssertEqual((1...6).map { due($0, c: half) }, [false, false, true, false, true, false])
     }
     func testSkips() {
         XCTAssertFalse(due(4, noAds: true))
@@ -190,15 +193,17 @@ final class AdPolicyTests: XCTestCase {
         off.enabled = false
         XCTAssertFalse(due(4, c: off))
     }
-    func testThreePerDay() {
+    func testFourPerDay() {
         var p = AdPolicy()
         for _ in 0..<3 { p.didShow(today: d) }
+        XCTAssertTrue(due(10, p))
+        p.didShow(today: d)
         XCTAssertFalse(due(10, p))
         XCTAssertTrue(due(10, p, on: d.adding(1)))
     }
     func testBanner() {
-        XCTAssertFalse(AdPolicy().bannerAllowed(completions: 3, noAds: false, config: c))
-        XCTAssertTrue(AdPolicy().bannerAllowed(completions: 4, noAds: false, config: c))
+        XCTAssertFalse(AdPolicy().bannerAllowed(completions: 2, noAds: false, config: c))
+        XCTAssertTrue(AdPolicy().bannerAllowed(completions: 3, noAds: false, config: c))
         XCTAssertFalse(AdPolicy().bannerAllowed(completions: 9, noAds: true, config: c))
     }
 }

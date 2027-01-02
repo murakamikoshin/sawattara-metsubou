@@ -9,7 +9,7 @@ struct RootView: View {
         GeometryReader { g in
             ZStack(alignment: .bottom) {
                 WebScreen(model: model)
-                if model.bannerOn, model.adsStarted, Ads.bannerUnit != nil {
+                if model.bannerOn, model.session.session == nil, model.adsStarted, Ads.bannerUnit != nil {
                     let size = BannerSlot.size(g.size.width).size
                     BannerSlot(width: g.size.width).frame(width: size.width, height: size.height).padding(.bottom, g.safeAreaInsets.bottom)
                 }

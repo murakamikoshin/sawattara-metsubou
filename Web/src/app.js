@@ -24,10 +24,12 @@ let cur='south';
 function stage(id){if(cur==id||!three)return;W.destroy();cur=id;W=createWorld($('c'),id,W.ren);globalThis.W=W;W.mood('day',1);W.view('home',1);decoOn()}
 const decoOn=()=>W.deco(S.decos.filter(d=>!S.off[d]));
 
-const show=n=>{U.scr=n;document.querySelectorAll('.scr').forEach(e=>{e.classList.toggle('on',e.id==n);e.inert=e.id!=n})};
+let bn=false; // 休憩中のホームのバナー
+const homeAd=b=>{if(b==bn)return;bn=b;$('home').classList.toggle('ads',b);call('banner',{on:b})};
+const show=n=>{U.scr=n;if(n!='home')homeAd(false);document.querySelectorAll('.scr').forEach(e=>{e.classList.toggle('on',e.id==n);e.inert=e.id!=n})};
 let sheet=null; const REPAINT={};
-const shut=()=>{sheet=null;document.querySelectorAll('.sheet').forEach(e=>{e.classList.remove('on');e.inert=true});call('banner',{on:false})};
-const open=(i,paint)=>{const again=sheet==i;if(!again)shut();sheet=i;REPAINT[i]=paint;$(i).classList.add('on');$(i).inert=false;if(!again){$(i).scrollTop=0;const b=S.banner&&['rank','stage','rec'].includes(i);$(i).classList.toggle('ads',b);if(b)call('banner',{on:true})}};
+const shut=()=>{sheet=null;document.querySelectorAll('.sheet').forEach(e=>{e.classList.remove('on');e.inert=true});bn=false;$('home').classList.remove('ads');call('banner',{on:false})};
+const open=(i,paint)=>{const again=sheet==i;if(!again)shut();sheet=i;REPAINT[i]=paint;$(i).classList.add('on');$(i).inert=false;if(!again){$(i).scrollTop=0;const b=S.banner&&['rank','stage','rec','multi','sett'].includes(i);$(i).classList.toggle('ads',b);if(b)call('banner',{on:true})}};
 document.querySelectorAll('.x').forEach(b=>b.onclick=shut);
 
 // ---- 状態が届いた
@@ -70,7 +72,7 @@ function home(){shut();const t=target();stage(t);W.fps(0);W.fest(0);show('home')
 // 共同の島で仲間が触っていたら、滅亡届を見せる
 async function news(){const n=S.shared?.news;if(!n||U.scr!='home'||sheet)return;await act('sharedSeen');doom({cause:`${shikona(n.name)}が${CAUSE[n.cause]??CAUSE.touched}`,target:'co',lost:n.minutes,live:false,date:n.date})}
 // 休憩
-let brk=0; const paintBreak=()=>{const r=Math.ceil((S.breakUntil-Date.now())/1000);clearTimeout(brk);$('brk').hidden=!(r>0);if(r>0){$('brk').textContent=`休憩中　あと${Math.floor(r/60)}:${String(r%60).padStart(2,'0')}`;brk=setTimeout(()=>U.scr=='home'&&paintBreak(),500)}};
+let brk=0; const paintBreak=()=>{const r=Math.ceil((S.breakUntil-Date.now())/1000);clearTimeout(brk);$('brk').hidden=!(r>0);if(U.scr=='home'&&!sheet)homeAd(!!(r>0&&S.banner));if(r>0){$('brk').textContent=`休憩中　あと${Math.floor(r/60)}:${String(r%60).padStart(2,'0')}`;brk=setTimeout(()=>U.scr=='home'&&paintBreak(),500)}};
 // 1分刻み。ダイヤルは24時間まで、数字を押せば上限なしで入力できる
 const D=$('dial'),MAXD=1440; {const f=document.createDocumentFragment();for(let v=1;v<=MAXD;v++){const u=document.createElement('u');if(v%10==0){u.className='m';u.dataset.v=v%60?v%60:v/60+'時間'}else if(v%5==0)u.className='h';f.append(u)}D.append(f)}
 let over=0; const paintMin=()=>{$('mb').textContent=dur(U.min);D.setAttribute('aria-valuenow',U.min);D.setAttribute('aria-valuetext',dur(U.min))};
